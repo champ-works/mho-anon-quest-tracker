@@ -134,12 +134,14 @@ ul.notes li{margin:2px 0}
 .qitem.waiting{background:rgba(76,195,138,.07);border-radius:6px}
 .qrw{display:flex;gap:4px;animation:qslide .22s ease-out}
 @keyframes qslide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
-.qrw .rw{min-width:40px;padding:8px 6px;font-weight:700}
+.qrw .rw{padding:8px 8px;font-weight:700;font-size:13px}
+.hl{color:#ff9a3c}
 .qrw .rw.L{border-color:var(--legend);color:var(--legend)}
 .qrw .rw.E{border-color:var(--epic);color:var(--epic)}
 .qrw .rw.N{border-color:var(--normal);color:var(--normal)}
 .qrw .rw.back{color:var(--muted)}
-@media (max-width:420px){.qitem.waiting{flex-wrap:wrap}.qitem.waiting .qrw{width:100%;justify-content:flex-end}}
+.qrw .rw{white-space:nowrap}
+@media (max-width:420px){.qitem.waiting{flex-wrap:wrap}.qitem.waiting .qrw{width:100%;justify-content:flex-end}.qrw .rw{padding:8px 6px;font-size:12px}.qrw .rw.L,.qrw .rw.E,.qrw .rw.N{flex:1}}
 .qaddwrap{display:grid;grid-template-columns:1fr;gap:14px}
 @media (min-width:760px){.qaddwrap{grid-template-columns:minmax(0,460px) minmax(0,420px)}}
 .qsub{font-weight:700;font-size:13px;margin:4px 0 4px}
@@ -256,10 +258,10 @@ ul.notes li{margin:2px 0}
     <ul class="notes">
       <li>「フィールド全域（武器指定）」は「フィールドで○○武器を使って△△を狩る」の依頼用です。</li>
       <li>1回の狩猟で達成できる依頼を、なるべく少ない狩猟回数になるようまとめます（同じモンスター／同じ種族／「融光種」指定は融光種なら何でも、地域・武器・討伐/捕獲が両立するもの）。</li>
-      <li>捕獲は「狩る」依頼にも数える前提。融光種は捕獲できない前提です。</li>
+      <li>捕獲は「狩る」依頼にも数える前提です（「狩る」とまとめた依頼は捕獲でも達成）。融光種は捕獲できない前提です。</li>
       <li>巣穴の依頼は、同じモンスター・同じ難易度どうしでのみまとめます。</li>
       <li>モンスターの出現地域は確認済みの目安です。出現しない組み合わせは薄く表示しますが、タップで登録できます。</li>
-      <li>「✓ 完了」を押すと、その依頼の横に報酬ボタン（L／E／N／なし）が出ます。選ぶと今日の記録に入り、依頼が消えます。</li>
+      <li>「✓ 完了」を押すと、その依頼の横に報酬ボタン（レジェンド／エピック／ノーマル／なし）が出ます。選ぶと今日の記録に入り、依頼が消えます。</li>
     </ul>
   </div>
 </section>
@@ -778,15 +780,18 @@ const Q_MAX = 10;
 
 function qMon(id){ return Q_MONSTERS.find(m=>m.id===id); }
 function qTargetName(q){ return q.target==='rad' ? '融光種' : Q_SPECIES[q.target]; }
-function qLabel(q){
+const hl = t=>`<span class="hl">${t}</span>`;
+/* ゲーム内の依頼文と同じ書き方（地域・種族・武器はオレンジ、巣穴は全部黒字） */
+function qLabelHtml(q){
   const act = q.action==='cap' ? '捕獲する' : '狩る';
   if(q.kind==='nest'){
     const m = qMon(q.mon);
-    return `巣穴で${q.rad?'融光種':''}${m?m.name:'?'}を${act}（難易度${Q_ROMAN[q.diff]||q.diff}）`;
+    return `巣穴で${q.rad?'融光種':''}${m?m.name:'?'}を${act}（難易度${Q_ROMAN[q.diff]||q.diff}）。`;
   }
-  if(q.weapon) return `フィールドで${q.weapon==='melee'?'近接':'遠距離'}武器を使って${qTargetName(q)}を${act}`;
-  return `${Q_REGIONS[q.region]}で${qTargetName(q)}を${act}`;
+  if(q.weapon) return `フィールドで${hl(q.weapon==='melee'?'近接武器':'遠距離武器')}を使って${hl(qTargetName(q))}を${act}。`;
+  return `${hl(Q_REGIONS[q.region])}で${hl(qTargetName(q))}を${act}。`;
 }
+function qLabel(q){ return qLabelHtml(q).replace(/<[^>]+>/g,''); }
 function qKey(q){
   return q.kind==='nest' ? `n|${q.mon}|${q.rad?1:0}|${q.diff}|${q.action}` : `f|${q.target}|${q.region??''}|${q.weapon||''}|${q.action}`;
 }
@@ -852,24 +857,24 @@ function qPlan(quests){
 }
 function qDescribe(g){
   const q0 = g.items[0];
-  const hasCap = g.items.some(q=>q.action==='cap');
-  const actTxt = hasCap ? '捕獲' : '狩猟（捕獲でも可）';
+  const act = g.items.some(q=>q.action==='cap') ? '捕獲する' : '狩る';
   if(q0.kind==='nest'){
     const m=qMon(q0.mon);
-    return {how:`巣穴（難易度${Q_ROMAN[q0.diff]}）で ${q0.rad?'融光種':''}${m?m.name:'?'} を${q0.rad?'狩猟':actTxt}`, where:''};
+    return {how:`巣穴で${q0.rad?'融光種':''}${m?m.name:'?'}を${act}（難易度${Q_ROMAN[q0.diff]}）。`, where:''};
   }
   const known = g.opts.filter(p=>!p.unknown);
-  if(!known.length) return {how:qLabel(q0), where:'出現の目安に無い組み合わせです（未確認）'};
+  if(!known.length) return {how:qLabelHtml(q0), where:'出現の目安に無い組み合わせです（未確認）'};
   const weapons = new Set(known.map(p=>p.weapon));
-  const wTxt = weapons.size===2 ? '' : (weapons.has('melee')?'近接武器で ':'遠距離武器で ');
+  const wTxt = weapons.size===2 ? '' : hl(weapons.has('melee')?'近接武器':'遠距離武器')+'を使って';
   const anyRad = known.every(p=>p.rad);
   const byRegion = {};
   known.forEach(p=>{ (byRegion[p.region] ??= new Set()).add((p.rad?'融光':'')+qMon(p.mon).name); });
   const regs = Object.keys(byRegion).map(Number).sort();
-  const regTxt = regs.length===Q_REGIONS.length ? 'フィールドのどこでも' : regs.map(r=>Q_REGIONS[r]).join('／')+'で';
+  const regTxt = regs.length===Q_REGIONS.length ? 'フィールドで' : regs.map(r=>hl(Q_REGIONS[r])).join('か')+'で';
   const sps = new Set(known.map(p=>qMon(p.mon).sp));
-  const tgt = sps.size===1 ? Q_SPECIES[[...sps][0]] : (anyRad?'':'大型モンスター');
-  const how = `${regTxt} ${wTxt}${anyRad?'融光種の':''}${tgt||'モンスター'}を${anyRad?'狩猟':actTxt}`;
+  const sp = sps.size===1 ? Q_SPECIES[[...sps][0]] : '';
+  const tgt = anyRad ? (sp ? hl('融光種')+'の'+hl(sp) : hl('融光種')) : hl(sp||'大型モンスター');
+  const how = `${regTxt}${wTxt}${tgt}を${act}。`;
   const where = regs.map(r=>{ const list=[...byRegion[r]]; return `${Q_REGIONS[r]}: ${list.slice(0,6).join('・')}${list.length>6?` ほか${list.length-6}`:''}`; }).join('　');
   return {how, where: '候補 ' + where};
 }
@@ -921,13 +926,13 @@ function renderQuests(){
   const dupCount = {}; qs.forEach(q=>{ const k=qKey(q); dupCount[k]=(dupCount[k]||0)+1; });
   document.getElementById('qSummary').textContent = qs.length ? `→ ${plan.length}回の狩猟で全部達成` : '';
   const c = dayCounts(gameDay(new Date())), st = state.settings;
-  document.getElementById('qToday').innerHTML = `今日 <span class="legend-t">L ${c.L}/${st.limitL}</span>・<span class="epic-t">E ${c.E}/${st.limitE}</span>${st.detailed?`・<span class="normal-t">N ${c.N}</span>`:''}`;
+  document.getElementById('qToday').innerHTML = `今日 <span class="legend-t">レジェンド ${c.L}/${st.limitL}</span>・<span class="epic-t">エピック ${c.E}/${st.limitE}</span>${st.detailed?`・<span class="normal-t">ノーマル ${c.N}</span>`:''}`;
   document.getElementById('qCosPicker').innerHTML = cosPickerHtml();
   const fullL = c.L>=st.limitL, fullE = c.E>=st.limitE;
   const rewardBtns = uid=>`<div class="qrw">
-      <button class="btn rw L" data-qrw="L" data-uid="${uid}" ${fullL?'disabled':''}>L</button>
-      <button class="btn rw E" data-qrw="E" data-uid="${uid}" ${fullE?'disabled':''}>E</button>
-      ${st.detailed?`<button class="btn rw N" data-qrw="N" data-uid="${uid}">N</button>`:''}
+      <button class="btn rw L" data-qrw="L" data-uid="${uid}" ${fullL?'disabled':''}>レジェンド</button>
+      <button class="btn rw E" data-qrw="E" data-uid="${uid}" ${fullE?'disabled':''}>エピック</button>
+      ${st.detailed?`<button class="btn rw N" data-qrw="N" data-uid="${uid}">ノーマル</button>`:''}
       <button class="btn rw" data-qrw="" data-uid="${uid}" title="記録せずに消す">なし</button>
       <button class="btn rw back" data-qback="${uid}" title="完了を取り消す">↩</button></div>`;
   document.getElementById('qGroups').innerHTML = !qs.length
@@ -938,12 +943,12 @@ function renderQuests(){
       const allWaiting = g.items.every(q=>qAwaiting.has(q.uid));
       return `<div class="qgroup ${multi?'multi':''}">
         <div class="gt"><div class="badge">${'ABCDEFGHIJ'[i]}</div>
-          <div style="flex:1;min-width:0"><div class="how">${esc(d.how)}</div>
+          <div style="flex:1;min-width:0"><div class="how">${d.how}</div>
           <div class="small ${multi?'':'muted'}" style="${multi?'color:var(--ok)':''}">${multi?`1回で${g.items.length}件達成`:'単独'}</div>
           ${d.where?`<div class="where">${esc(d.where)}</div>`:''}</div>
           ${multi&&!allWaiting?`<button class="btn" data-qdoneall="${g.items.map(q=>q.uid).join(',')}">まとめて完了</button>`:''}
         </div>
-        ${g.items.map(q=>{ const w=qAwaiting.has(q.uid); return `<div class="qitem ${w?'waiting':''}"><div class="t">${esc(qLabel(q))}${dupCount[qKey(q)]>1?'<span class="chip dup">重複</span>':''}
+        ${g.items.map(q=>{ const w=qAwaiting.has(q.uid); return `<div class="qitem ${w?'waiting':''}"><div class="t">${qLabelHtml(q)}${dupCount[qKey(q)]>1?'<span class="chip dup">重複</span>':''}
           ${w?'<div class="small" style="color:var(--ok)">報酬は？</div>':''}</div>
           ${w ? rewardBtns(q.uid) : `<button class="btn" data-qdel="${q.uid}" title="間違えて追加したとき用（報酬は聞きません）">×</button>
           <button class="btn" data-qdone="${q.uid}" style="border-color:var(--ok)">✓ 完了</button>`}</div>`; }).join('')}
