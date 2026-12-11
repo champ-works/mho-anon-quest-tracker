@@ -130,12 +130,16 @@ ul.notes li{margin:2px 0}
 .ngrid th.rowh{font-size:12px}
 .ngrid .qb{margin:0}
 @media (max-width:420px){.qgrid.lined th,.qgrid.lined td{padding:2px}.qgrid th.rowh{font-size:11px}.qb{padding:7px 2px;min-width:0}nav.tabs{padding:8px 8px 0}nav.tabs button{padding:6px 8px}main{padding:0 8px 32px}section.tab{padding:10px}.qitem{padding-left:0}}
-.namechips{display:flex;flex-wrap:wrap;gap:6px}
-.namechips button{font-size:12px;text-align:left;line-height:1.3}
-.namechips .cn{display:block;font-weight:600}
-.namechips .cc{display:block;font-size:10px;color:var(--muted)}
-.rewardbar{position:sticky;bottom:8px;z-index:5;background:#1b2a22;border:1px solid var(--ok);border-radius:8px;padding:10px;margin-top:10px}
 .scrollx{overflow-x:auto}
+.qitem.waiting{background:rgba(76,195,138,.07);border-radius:6px}
+.qrw{display:flex;gap:4px;animation:qslide .22s ease-out}
+@keyframes qslide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+.qrw .rw{min-width:40px;padding:8px 6px;font-weight:700}
+.qrw .rw.L{border-color:var(--legend);color:var(--legend)}
+.qrw .rw.E{border-color:var(--epic);color:var(--epic)}
+.qrw .rw.N{border-color:var(--normal);color:var(--normal)}
+.qrw .rw.back{color:var(--muted)}
+@media (max-width:420px){.qitem.waiting{flex-wrap:wrap}.qitem.waiting .qrw{width:100%;justify-content:flex-end}}
 .qaddwrap{display:grid;grid-template-columns:1fr;gap:14px}
 @media (min-width:760px){.qaddwrap{grid-template-columns:minmax(0,460px) minmax(0,420px)}}
 .qsub{font-weight:700;font-size:13px;margin:4px 0 4px}
@@ -143,7 +147,6 @@ ul.notes li{margin:2px 0}
 .qgrid.lined th,.qgrid.lined td{border:1px solid var(--line);padding:3px}
 .qgrid.lined tr:nth-child(even) td,.qgrid.lined tr:nth-child(even) th.rowh{background:rgba(255,255,255,.025)}
 .qgrid.lined th{background:var(--panel2)}
-.lastadded{position:fixed;left:8px;right:8px;bottom:8px;z-index:8;max-width:640px;margin:0 auto;background:#16263a;border:1px solid var(--accent);border-radius:8px;padding:10px;box-shadow:0 4px 16px #0008}
 .toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 14px;border-radius:6px;display:none;z-index:9}
 </style>
 </head>
@@ -228,7 +231,6 @@ ul.notes li{margin:2px 0}
 <section class="tab" id="tab-quests">
   <div class="card">
     <h2>依頼を追加 <span class="small muted">ゲームの依頼文と同じ条件のマスをタップ</span></h2>
-    <div id="qNameBox"></div>
     <div class="qaddwrap">
       <div>
         <div class="qsub">フィールド（地域指定）</div>
@@ -246,10 +248,9 @@ ul.notes li{margin:2px 0}
   <div class="card">
     <div class="qhead"><h2 style="margin:0">手持ちの依頼</h2><span class="big" id="qCount"></span><span class="small muted" id="qSummary"></span>
       <span style="flex:1"></span><span class="small" id="qToday"></span></div>
+    <div id="qCosPicker"></div>
     <div id="qGroups" style="margin-top:10px"></div>
-    <div id="qRewardBar"></div>
   </div>
-  <div id="qLastAdded"></div>
   <div class="card small muted">
     <b>まとめ方のルール（推測を含む）</b>
     <ul class="notes">
@@ -258,7 +259,7 @@ ul.notes li{margin:2px 0}
       <li>捕獲は「狩る」依頼にも数える前提。融光種は捕獲できない前提です。</li>
       <li>巣穴の依頼は、同じモンスター・同じ難易度どうしでのみまとめます。</li>
       <li>モンスターの出現地域は確認済みの目安です。出現しない組み合わせは薄く表示しますが、タップで登録できます。</li>
-      <li>依頼名を覚えさせると、次からは名前ボタン1タップで追加できます（この端末にだけ保存）。</li>
+      <li>「✓ 完了」を押すと、その依頼の横に報酬ボタン（L／E／N／なし）が出ます。選ぶと今日の記録に入り、依頼が消えます。</li>
     </ul>
   </div>
 </section>
@@ -383,7 +384,7 @@ let calMonth = selDay.slice(0,7);
 let pendingLegendId = null;
 
 function blankState(){
-  return {schema:SCHEMA, settings:{...DEFAULT_SETTINGS}, events:[], seasonOverrides:{}, extraSeasons:[], costumes:{}, quests:[], questNames:{}, questNamesHidden:[], nestDiff:1};
+  return {schema:SCHEMA, settings:{...DEFAULT_SETTINGS}, events:[], seasonOverrides:{}, extraSeasons:[], costumes:{}, quests:[], nestDiff:1};
 }
 function load(){
   try{
@@ -401,8 +402,6 @@ function normalize(s){
   b.extraSeasons = Array.isArray(s.extraSeasons) ? s.extraSeasons : [];
   b.costumes = s.costumes || {};
   b.quests = Array.isArray(s.quests) ? s.quests.filter(q=>q && q.uid && (q.kind==='nest'||q.kind==='field')) : [];
-  b.questNames = (s.questNames && typeof s.questNames==='object') ? s.questNames : {};
-  b.questNamesHidden = Array.isArray(s.questNamesHidden) ? s.questNamesHidden : [];
   b.nestDiff = Number(s.nestDiff)||1;
   return b;
 }
@@ -774,32 +773,8 @@ const Q_MONSTERS = [
   {id:'paolumu',  name:'パオウルムー',     sp:3, n:[3],     r:[3]},
   {id:'legiana',  name:'レイギエナ',       sp:3, n:[3],     r:[3]},
 ];
-/* 依頼名マスター（S0、ユーザー提供のゲーム画面で確認済み）。巣穴の依頼は難易度を持たず、追加時に選択中の難易度を使う */
-const DEFAULT_QUEST_NAMES = {
-  '竜騎士への第一歩':         {kind:'field', target:1,     region:null, weapon:'ranged', action:'hunt'},
-  '外出時の護身術':           {kind:'field', target:'rad', region:null, weapon:'ranged', action:'hunt'},
-  'グライダー使いの災難':     {kind:'field', target:3,     region:null, weapon:'melee',  action:'hunt'},
-  'もう少し近くで':           {kind:'field', target:'rad', region:1,    weapon:null,     action:'hunt'},
-  'またも手ぶらで帰還':       {kind:'field', target:4,     region:1,    weapon:null,     action:'hunt'},
-  '無鉄砲な砂中の巨獣':       {kind:'field', target:2,     region:1,    weapon:null,     action:'hunt'},
-  '神秘なる朽ち果ての淵':     {kind:'field', target:2,     region:2,    weapon:null,     action:'cap'},
-  '彩羽のインスピレーション': {kind:'field', target:1,     region:3,    weapon:null,     action:'cap'},
-  '群島の猛獣の研究':         {kind:'field', target:2,     region:3,    weapon:null,     action:'cap'},
-  '海島の猛獣による妨害':     {kind:'field', target:2,     region:3,    weapon:null,     action:'hunt'},
-  '深林に潜む恐怖':           {kind:'nest',  mon:'pukei',  rad:true,    action:'hunt'},
-  '嫉妬の惨禍':               {kind:'nest',  mon:'pukei',  rad:false,   action:'hunt'},
-};
-function qAllNames(){
-  const all = {};
-  Object.entries(DEFAULT_QUEST_NAMES).forEach(([k,v])=>{ if(!state.questNamesHidden.includes(k)) all[k]=v; });
-  return Object.assign(all, state.questNames);
-}
-function qWithDiff(c){ return c.kind==='nest' ? {...c, diff: state.nestDiff||1} : {...c}; }
-function qSortKey(c){ return c.kind==='nest' ? 'z' : c.weapon ? 'y'+(c.weapon==='melee'?0:1) : 'x'+c.region; }
 const Q_ROMAN = ['','I','II','III','IV','V','VI'];
 const Q_MAX = 10;
-let qLastUid = null;
-let qPendingRewards = 0;
 
 function qMon(id){ return Q_MONSTERS.find(m=>m.id===id); }
 function qTargetName(q){ return q.target==='rad' ? '融光種' : Q_SPECIES[q.target]; }
@@ -898,77 +873,81 @@ function qDescribe(g){
   const where = regs.map(r=>{ const list=[...byRegion[r]]; return `${Q_REGIONS[r]}: ${list.slice(0,6).join('・')}${list.length>6?` ほか${list.length-6}`:''}`; }).join('　');
   return {how, where: '候補 ' + where};
 }
-function qAdd(cond, name){
+function qAdd(cond){
   if(state.quests.length>=Q_MAX){ toast(`手持ちは最大${Q_MAX}件です`); return; }
   const q = {...cond, uid: Date.now().toString(36)+Math.random().toString(36).slice(2,6)};
-  if(name) q.name = name;
-  state.quests.push(q); qLastUid = name ? null : q.uid;
-  save(); renderQuests(); toast('追加: '+(name||qLabel(q)));
+  state.quests.push(q);
+  save(); renderQuests(); toast('追加: '+qLabel(q));
 }
-function qComplete(uids){
-  const before = state.quests.length;
-  state.quests = state.quests.filter(q=>!uids.includes(q.uid));
-  qPendingRewards += before - state.quests.length;
-  if(uids.includes(qLastUid)) qLastUid=null;
-  save(); renderQuests();
-}
-function qReward(type){
+/* 完了→その依頼の横に報酬ボタンを出す。報酬を選んだら依頼を消して記録 */
+const qAwaiting = new Set();
+function qComplete(uids){ uids.forEach(u=>qAwaiting.add(u)); renderQuests(); }
+function qReward(uid, type){
   if(type){
-    selDay = gameDay(new Date()); calMonth = selDay.slice(0,7);
-    const st = state.settings, c = dayCounts(selDay);
+    const st = state.settings, c = dayCounts(gameDay(new Date()));
     if(type==='E' && c.E>=st.limitE){ toast('今日のエピックは上限まで記録済みです'); return; }
     if(type==='L' && c.L>=st.limitL){ toast('今日のレジェンドは上限まで記録済みです'); return; }
+    selDay = gameDay(new Date()); calMonth = selDay.slice(0,7);
     addEvent(type);
     toast({L:'レジェンド',E:'エピック',N:'ノーマル'}[type]+'を記録しました');
   }
-  qPendingRewards = Math.max(0, qPendingRewards-1);
-  if(type==='L' && state.settings.askCos){ switchTab('today'); toast('レジェンドを記録しました。衣装を選んでください'); }
-  render();
+  qAwaiting.delete(uid);
+  state.quests = state.quests.filter(q=>q.uid!==uid);
+  save(); render();
+}
+function cosPickerHtml(){
+  const pend = pendingLegendId && state.events.find(e=>e.id===pendingLegendId);
+  if(!pend) return '';
+  const sid = (seasonOf(pend.day)||{season:{id:currentSeasonId()}}).season.id;
+  return `<div class="banner info">レジェンドで入手した衣装は？（タップで記録／不明ならスキップ）</div>
+    <div class="picker">${COSTUMES.map(x=>`<button class="btn ${x.rank} ${isOwned(sid,x.id)?'own':''}" data-cos="${x.id}">${esc(cosName(sid,x.id))}</button>`).join('')}</div>
+    <div class="row" style="margin-top:6px"><button class="btn" data-cosskip="1">スキップ（記録しない）</button></div>`;
+}
+function pickCos(id){
+  const ev = state.events.find(x=>x.id===pendingLegendId);
+  if(ev && id){
+    ev.cos = id;
+    ev.cosSeason = (seasonOf(ev.day)||{season:{id:currentSeasonId()}}).season.id;
+    const c = cosData(ev.cosSeason); if(c.owned[ev.cos]===false) delete c.owned[ev.cos];
+    toast(cosName(ev.cosSeason, ev.cos)+' を記録しました');
+  }
+  pendingLegendId = null; save(); render();
 }
 function renderQuests(){
   const qs = state.quests;
+  [...qAwaiting].forEach(u=>{ if(!qs.some(q=>q.uid===u)) qAwaiting.delete(u); });
   const plan = qPlan(qs);
   document.getElementById('qCount').textContent = `${qs.length}/${Q_MAX}`;
   const dupCount = {}; qs.forEach(q=>{ const k=qKey(q); dupCount[k]=(dupCount[k]||0)+1; });
   document.getElementById('qSummary').textContent = qs.length ? `→ ${plan.length}回の狩猟で全部達成` : '';
   const c = dayCounts(gameDay(new Date())), st = state.settings;
   document.getElementById('qToday').innerHTML = `今日 <span class="legend-t">L ${c.L}/${st.limitL}</span>・<span class="epic-t">E ${c.E}/${st.limitE}</span>${st.detailed?`・<span class="normal-t">N ${c.N}</span>`:''}`;
+  document.getElementById('qCosPicker').innerHTML = cosPickerHtml();
+  const fullL = c.L>=st.limitL, fullE = c.E>=st.limitE;
+  const rewardBtns = uid=>`<div class="qrw">
+      <button class="btn rw L" data-qrw="L" data-uid="${uid}" ${fullL?'disabled':''}>L</button>
+      <button class="btn rw E" data-qrw="E" data-uid="${uid}" ${fullE?'disabled':''}>E</button>
+      ${st.detailed?`<button class="btn rw N" data-qrw="N" data-uid="${uid}">N</button>`:''}
+      <button class="btn rw" data-qrw="" data-uid="${uid}" title="記録せずに消す">なし</button>
+      <button class="btn rw back" data-qback="${uid}" title="完了を取り消す">↩</button></div>`;
   document.getElementById('qGroups').innerHTML = !qs.length
     ? '<div class="muted small">まだ依頼がありません。上の「依頼を追加」から、持っている依頼をタップしてください。</div>'
     : plan.map((g,i)=>{
       const d = qDescribe(g);
       const multi = g.items.length>1;
+      const allWaiting = g.items.every(q=>qAwaiting.has(q.uid));
       return `<div class="qgroup ${multi?'multi':''}">
         <div class="gt"><div class="badge">${'ABCDEFGHIJ'[i]}</div>
           <div style="flex:1;min-width:0"><div class="how">${esc(d.how)}</div>
           <div class="small ${multi?'':'muted'}" style="${multi?'color:var(--ok)':''}">${multi?`1回で${g.items.length}件達成`:'単独'}</div>
           ${d.where?`<div class="where">${esc(d.where)}</div>`:''}</div>
-          ${multi?`<button class="btn" data-qdoneall="${g.items.map(q=>q.uid).join(',')}">まとめて完了</button>`:''}
+          ${multi&&!allWaiting?`<button class="btn" data-qdoneall="${g.items.map(q=>q.uid).join(',')}">まとめて完了</button>`:''}
         </div>
-        ${g.items.map(q=>`<div class="qitem"><div class="t">${esc(qLabel(q))}${dupCount[qKey(q)]>1?'<span class="chip dup">重複</span>':''}
-          ${q.name?`<div class="nm">${esc(q.name)}</div>`:''}</div>
-          <button class="btn" data-qdel="${q.uid}" title="間違えて追加したとき用（報酬は聞きません）">×</button>
-          <button class="btn" data-qdone="${q.uid}" style="border-color:var(--ok)">✓ 完了</button></div>`).join('')}
+        ${g.items.map(q=>{ const w=qAwaiting.has(q.uid); return `<div class="qitem ${w?'waiting':''}"><div class="t">${esc(qLabel(q))}${dupCount[qKey(q)]>1?'<span class="chip dup">重複</span>':''}
+          ${w?'<div class="small" style="color:var(--ok)">報酬は？</div>':''}</div>
+          ${w ? rewardBtns(q.uid) : `<button class="btn" data-qdel="${q.uid}" title="間違えて追加したとき用（報酬は聞きません）">×</button>
+          <button class="btn" data-qdone="${q.uid}" style="border-color:var(--ok)">✓ 完了</button>`}</div>`; }).join('')}
       </div>`; }).join('');
-  // 報酬記録バー
-  const full = c.L>=st.limitL && c.E>=st.limitE;
-  document.getElementById('qRewardBar').innerHTML = qPendingRewards>0 ? `<div class="rewardbar">
-      <div style="font-weight:700;margin-bottom:6px">報酬は？${qPendingRewards>1?`（あと${qPendingRewards}件）`:''}</div>
-      <div class="row">
-        <button class="btn big" data-qrw="L" style="border-color:var(--legend)" ${c.L>=st.limitL?'disabled':''}>レジェンド</button>
-        <button class="btn big" data-qrw="E" style="border-color:var(--epic)" ${c.E>=st.limitE?'disabled':''}>エピック</button>
-        ${st.detailed?'<button class="btn big" data-qrw="N" style="border-color:var(--normal)">ノーマル</button>':''}
-        <button class="btn" data-qrw="">記録しない</button>
-        ${qPendingRewards>1?'<button class="btn" data-qrwclear="1">残りは記録しない</button>':''}
-      </div>${full?'<div class="small" style="color:var(--ok);margin-top:6px">今日はレジェンド・エピックとも上限まで記録済みです。</div>':''}</div>` : '';
-  // 依頼名
-  const allNames = qAllNames();
-  const names = Object.keys(allNames).sort((a,b)=>qSortKey(allNames[a]).localeCompare(qSortKey(allNames[b])) || a.localeCompare(b,'ja'));
-  const filt = (document.getElementById('qNameFilter')||{}).value || '';
-  document.getElementById('qNameBox').innerHTML = names.length ? `<div class="row" style="margin-bottom:6px"><b class="small">依頼名から追加</b>
-      <input type="text" id="qNameFilter" placeholder="名前で絞り込み" value="${esc(filt)}" style="flex:1;min-width:120px">
-      <button class="btn small" id="qNameEdit">${qNameEditing?'整理を終える':'整理'}</button></div>
-    <div class="namechips">${names.map(n=>`<button class="btn" data-qname="${esc(n)}" style="${filt&&!n.includes(filt)?'display:none':''}" ><span class="cn">${qNameEditing?'× ':''}${esc(n)}</span><span class="cc">${esc(qLabel(qWithDiff(allNames[n])).replace(/（難易度.*?）/,''))}</span></button>`).join('')}</div>` : '';
   // 追加UI（フィールドと巣穴を同時表示）
   const sel = document.getElementById('qDiff');
   if(!sel.options.length) sel.innerHTML = Q_ROMAN.slice(1).map((r,i)=>`<option value="${i+1}">${r}</option>`).join('');
@@ -992,16 +971,7 @@ function renderQuests(){
         <td>${btn({kind:'field',target:r.t,region:null,weapon:'melee',action:'hunt'},'狩る')}</td>
         <td>${btn({kind:'field',target:r.t,region:null,weapon:'ranged',action:'hunt'},'狩る')}</td></tr>`).join('')}
       </table>`;
-  const last = qLastUid && state.quests.find(q=>q.uid===qLastUid);
-  document.getElementById('qLastAdded').innerHTML = last ? `<div class="lastadded">
-      <div class="small">追加しました：<b>${esc(qLabel(last))}</b></div>
-      ${(()=>{ const all=qAllNames(); const k=qKey({...last,diff:0}); const m=Object.keys(all).filter(n=>qKey({...qWithDiff(all[n]),diff:0})===k);
-        return m.length?`<div class="row small" style="margin-top:6px">既知の依頼名：${m.map(n=>`<button class="btn" data-qsetname="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''; })()}
-      <div class="row" style="margin-top:6px"><input type="text" id="qNameInput" placeholder="依頼名（任意）例: 深林に潜む恐怖" style="flex:1;min-width:160px">
-      <button class="btn" id="qNameSave">名前を覚える</button><button class="btn" id="qNameSkip">今回はいい</button></div>
-      <div class="small muted" style="margin-top:4px">覚えた名前は次から1タップで追加できます。</div></div>` : '';
 }
-let qNameEditing = false;
 function switchTab(name){
   document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active', x.dataset.tab===name));
   document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('active', s.id==='tab-'+name));
@@ -1013,31 +983,12 @@ function bindQuests(){
     if(t.dataset.qadd){ qAdd(JSON.parse(t.dataset.qadd)); return; }
     if(t.dataset.qdone){ qComplete([t.dataset.qdone]); return; }
     if(t.dataset.qdoneall){ qComplete(t.dataset.qdoneall.split(',')); return; }
-    if(t.dataset.qdel){ state.quests = state.quests.filter(q=>q.uid!==t.dataset.qdel); if(qLastUid===t.dataset.qdel) qLastUid=null; save(); renderQuests(); return; }
-    if(t.dataset.qrw!==undefined){ qReward(t.dataset.qrw); return; }
-    if(t.dataset.qrwclear){ qPendingRewards=0; renderQuests(); return; }
-    if(t.dataset.qname!==undefined){
-      const n = t.dataset.qname;
-      if(qNameEditing){ delete state.questNames[n]; if(DEFAULT_QUEST_NAMES[n] && !state.questNamesHidden.includes(n)) state.questNamesHidden.push(n); save(); renderQuests(); toast('削除: '+n); }
-      else qAdd(qWithDiff(qAllNames()[n]), n);
-      return;
-    }
-    if(t.dataset.qsetname){ const q=state.quests.find(x=>x.uid===qLastUid); if(q){ q.name=t.dataset.qsetname; } qLastUid=null; save(); renderQuests(); return; }
-    if(t.id==='qNameEdit'){ qNameEditing=!qNameEditing; renderQuests(); return; }
-    if(t.id==='qNameSkip'){ qLastUid=null; renderQuests(); return; }
-    if(t.id==='qNameSave'){
-      const n = document.getElementById('qNameInput').value.trim();
-      const q = state.quests.find(x=>x.uid===qLastUid);
-      if(!n || !q){ toast('依頼名を入力してください'); return; }
-      const cnd = qCond(q); if(cnd.kind==='nest') delete cnd.diff;
-      state.questNames[n] = cnd; state.questNamesHidden = state.questNamesHidden.filter(x=>x!==n); q.name = n; qLastUid=null;
-      save(); renderQuests(); toast('覚えました: '+n);
-    }
+    if(t.dataset.qback){ qAwaiting.delete(t.dataset.qback); renderQuests(); return; }
+    if(t.dataset.qdel){ state.quests = state.quests.filter(q=>q.uid!==t.dataset.qdel); save(); renderQuests(); return; }
+    if(t.dataset.qrw!==undefined){ qReward(t.dataset.uid, t.dataset.qrw); return; }
+    if(t.dataset.cos){ pickCos(t.dataset.cos); return; }
+    if(t.dataset.cosskip){ pickCos(null); return; }
   });
-  root.addEventListener('input', e=>{
-    if(e.target.id==='qNameFilter'){ const f=e.target.value; document.querySelectorAll('#qNameBox [data-qname]').forEach(b=>b.style.display = !f || b.dataset.qname.includes(f) ? '' : 'none'); }
-  });
-  root.addEventListener('keydown', e=>{ if(e.target.id==='qNameInput' && e.key==='Enter') document.getElementById('qNameSave').click(); });
   document.getElementById('qDiff').addEventListener('change', e=>{ state.nestDiff = +e.target.value; save(); renderQuests(); });
 }
 
