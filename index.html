@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MHO 匿名依頼トラッカー</title>
+<style>
+:root{
+  --bg:#14161b;--panel:#1d2027;--panel2:#252932;--line:#343946;--text:#e7e9ee;--muted:#9aa1b0;
+  --epic:#b07cff;--legend:#ffb340;--normal:#7fb3d5;--ok:#4cc38a;--warn:#ff6b6b;--accent:#5aa9ff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:16px;margin:0}
+header .meta{color:var(--muted);font-size:12px}
+nav.tabs{display:flex;gap:4px;flex-wrap:wrap;padding:8px 16px 0}
+nav.tabs button{background:transparent;border:1px solid var(--line);border-bottom:none;color:var(--muted);padding:6px 12px;border-radius:6px 6px 0 0;cursor:pointer}
+nav.tabs button.active{background:var(--panel);color:var(--text)}
+main{padding:0 16px 32px}
+section.tab{display:none;background:var(--panel);border:1px solid var(--line);border-radius:0 8px 8px 8px;padding:16px}
+section.tab.active{display:block}
+.grid2{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:16px}
+@media (max-width:820px){.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}
+.card h2{font-size:14px;margin:0 0 8px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+button.btn{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:6px 10px;cursor:pointer}
+button.btn:hover:not(:disabled){border-color:var(--accent)}
+button.btn:disabled{opacity:.4;cursor:not-allowed}
+button.big{font-size:16px;padding:10px 14px;font-weight:600}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.counter{display:grid;grid-template-columns:86px 1fr auto;align-items:center;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.counter:last-child{border-bottom:none}
+.counter .label{font-weight:700}
+.counter .row{flex-wrap:nowrap}
+@media (max-width:420px){.counter{grid-template-columns:70px 1fr auto}.pip{width:22px;height:22px}}
+.pips{display:flex;gap:6px}
+.pip{width:26px;height:26px;border-radius:50%;border:2px solid var(--line)}
+.pip.on.epic{background:var(--epic);border-color:var(--epic)}
+.pip.on.legend{background:var(--legend);border-color:var(--legend)}
+.num{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.epic-t{color:var(--epic)}.legend-t{color:var(--legend)}.normal-t{color:var(--normal)}
+.banner{padding:8px 10px;border-radius:6px;margin-top:8px;font-weight:600}
+.banner.ok{background:rgba(76,195,138,.15);color:var(--ok)}
+.banner.warn{background:rgba(255,107,107,.12);color:var(--warn)}
+.banner.info{background:rgba(90,169,255,.12);color:var(--accent)}
+.picker{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px}
+.picker button{font-size:11px;padding:6px 2px}
+.picker button.L{border-color:var(--legend)}
+.picker button.E{border-color:var(--epic)}
+.picker button.own{opacity:.55}
+/* calendar */
+.calhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.calhead .ttl{font-weight:700;font-size:16px;min-width:110px;text-align:center}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal .dow{text-align:center;font-size:11px;color:var(--muted)}
+.cal .dow.sun{color:#ff8a8a}.cal .dow.sat{color:#8ab8ff}
+.cell{min-height:70px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:3px 4px;cursor:pointer;position:relative;overflow:hidden}
+.cell.out{opacity:.35}
+.cell.sel{outline:2px solid var(--accent);outline-offset:-2px;background:#2d3442}
+.cell .d{font-size:12px;font-weight:600;display:flex;align-items:center;gap:3px}
+.cell.today .d .n{background:var(--accent);color:#0b1220;border-radius:9px;padding:0 5px}
+.cell .ck{color:var(--ok);font-size:12px;font-weight:700}
+.cell .band{position:absolute;left:0;right:0;bottom:0;height:4px}
+.cell .tag{font-size:9px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .bars{display:flex;gap:2px;margin-top:2px}
+.cell .b{width:8px;height:8px;border-radius:2px;background:#3a3f4c}
+.cell .b.e{background:var(--epic)}.cell .b.l{background:var(--legend)}
+.cell .ncount{font-size:10px;color:var(--normal)}
+.legend-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:11px;color:var(--muted)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:middle;margin-right:3px}
+/* tables */
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:6px;text-align:left;vertical-align:middle}
+th{font-size:12px;color:var(--muted);font-weight:600}
+input[type=text],input[type=date],input[type=number],select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:4px 6px;font:inherit}
+input[type=date]{color-scheme:dark}
+.cos-grid{display:grid;grid-template-columns:70px repeat(5,1fr);gap:6px;align-items:center}
+.cos{background:var(--panel);border:2px solid var(--line);border-radius:8px;padding:8px 4px;text-align:center;cursor:pointer;user-select:none;min-height:58px}
+.cos .nm{font-size:12px}
+.cos .st{font-size:11px;color:var(--muted)}
+.cos.own.L{border-color:var(--legend);background:rgba(255,179,64,.12)}
+.cos.own.E{border-color:var(--epic);background:rgba(176,124,255,.12)}
+.progress{height:8px;background:#3a3f4c;border-radius:4px;overflow:hidden;margin:4px 0 10px}
+.progress>div{height:100%}
+.stat{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.stat .k{font-size:11px;color:var(--muted)}
+.stat .v{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat>div{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px}
+.hbar{display:flex;height:22px;border-radius:4px;overflow:hidden;margin:6px 0}
+.hbar>div{display:flex;align-items:center;justify-content:center;font-size:11px;color:#111;font-weight:700;min-width:0}
+ul.notes{margin:4px 0;padding-left:18px}
+ul.notes li{margin:2px 0}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 14px;border-radius:6px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<header>
+  <h1>MHO 匿名依頼トラッカー</h1>
+  <span class="meta" id="hdrInfo"></span>
+  <span class="meta" id="hdrReset"></span>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-tab="today" class="active">記録・カレンダー</button>
+  <button data-tab="costume">衣装コレクション</button>
+  <button data-tab="stats">集計・獲得割合</button>
+  <button data-tab="season">シーズン期間</button>
+  <button data-tab="settings">設定・バックアップ</button>
+</nav>
+<main>
+
+<!-- 記録・カレンダー -->
+<section class="tab active" id="tab-today">
+  <div class="grid2">
+    <div>
+      <div class="card">
+        <h2 id="dayTitle"></h2>
+        <div class="small muted" id="daySeason"></div>
+        <div class="counter">
+          <div class="label legend-t">レジェンド</div>
+          <div><div class="pips" id="pipsL"></div><div class="small muted" id="remL"></div></div>
+          <div class="row"><button class="btn" id="decL" title="1つ取り消す">−</button><button class="btn big" id="incL">＋</button></div>
+        </div>
+        <div class="counter">
+          <div class="label epic-t">エピック</div>
+          <div><div class="pips" id="pipsE"></div><div class="small muted" id="remE"></div></div>
+          <div class="row"><button class="btn" id="decE" title="1つ取り消す">−</button><button class="btn big" id="incE">＋</button></div>
+        </div>
+        <div class="counter" id="rowN">
+          <div class="label normal-t">ノーマル</div>
+          <div><span class="num normal-t" id="numN">0</span> <span class="small muted">回（任意記録）</span></div>
+          <div class="row"><button class="btn" id="decN">−</button><button class="btn big" id="incN">＋</button></div>
+        </div>
+        <div id="dayBanner"></div>
+        <div id="pickerBox" style="display:none">
+          <div class="banner info">レジェンドで入手した衣装は？（タップで記録／不明ならスキップ）</div>
+          <div class="picker" id="picker"></div>
+          <div class="row" style="margin-top:6px"><button class="btn" id="pickSkip">スキップ（記録しない）</button></div>
+        </div>
+        <div class="small muted" id="dayCos" style="margin-top:8px"></div>
+      </div>
+      <div class="card small muted">
+        <b>使い方</b>
+        <ul class="notes">
+          <li>レジェンド／エピックが出たら「＋」。間違えたら「−」で直前の1件を取り消し。</li>
+          <li>カレンダーの日付をクリックすると、その日の記録を後から修正できます。</li>
+          <li>ノーマルは任意。記録した日だけ「獲得割合」の集計に使います。</li>
+        </ul>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="calhead">
+          <button class="btn" id="calPrev">◀</button>
+          <div class="ttl" id="calTitle"></div>
+          <button class="btn" id="calNext">▶</button>
+          <button class="btn" id="calToday">今日</button>
+        </div>
+        <div class="cal" id="cal"></div>
+        <div class="legend-row">
+          <span><span class="sw" style="background:var(--legend)"></span>レジェンド（上段）</span>
+          <span><span class="sw" style="background:var(--epic)"></span>エピック（下段）</span>
+          <span><span style="color:var(--ok);font-weight:700">✓</span>＝両方上限まで取得（コンプリート）</span>
+          <span><span class="sw" style="background:var(--accent)"></span>日付が青＝今日</span>
+          <span><span class="sw" style="border:2px solid var(--accent)"></span>青枠＝選択中の日</span>
+          <span>下端の色帯＝シーズン（濃い＝前半／薄い＝後半／点線＝公式が「○月下旬」等で日付未確定の目安）</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 衣装 -->
+<section class="tab" id="tab-costume">
+  <div class="row" style="margin-bottom:10px">
+    <label>シーズン <select id="cosSeason"></select></label>
+    <button class="btn" id="cosRename">部位名・衣装名を編集</button>
+  </div>
+  <div class="card">
+    <h2>レジェンド衣装（第一目標） <span id="cosLProg" class="legend-t"></span></h2>
+    <div class="progress"><div id="cosLBar" style="background:var(--legend)"></div></div>
+    <h2>エピック衣装（第二目標） <span id="cosEProg" class="epic-t"></span></h2>
+    <div class="progress"><div id="cosEBar" style="background:var(--epic)"></div></div>
+    <div class="cos-grid" id="cosGrid"></div>
+    <p class="small muted">クリックで所持／未所持を切り替え（ゲーム内で確認した分の手動チェック用）。記録タブでレジェンド時に選んだ衣装は自動でチェックされます。数字はレジェンド記録で引いた回数（ダブり確認用）。</p>
+  </div>
+  <div class="card" id="cosEditCard" style="display:none">
+    <h2>名称編集（このシーズンのみ）</h2>
+    <p class="small muted">まとめて貼り付け：1行1つ、順番は「レジェンド頭〜脚 → エピックA頭〜脚 → エピックB頭〜脚」の15行。空行はその欄を既定名に戻します。攻略サイトの表などをコピーして貼る用。</p>
+    <textarea id="cosBulk" rows="6" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;font:inherit"></textarea>
+    <div class="row" style="margin:6px 0 10px"><button class="btn" id="cosBulkApply">貼り付け内容を下の欄に反映</button><span class="small muted">（反映後「保存」で確定）</span></div>
+    <div id="cosEdit"></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="cosEditSave">保存</button><button class="btn" id="cosEditClose">閉じる</button></div>
+  </div>
+</section>
+
+<!-- 集計 -->
+<section class="tab" id="tab-stats">
+  <div class="row" style="margin-bottom:10px">
+    <label>対象 <select id="statScope"></select></label>
+  </div>
+  <div class="card"><h2>レジェンド・エピック（全員向け）</h2><div class="stat" id="statBasic"></div></div>
+  <div class="card"><h2>獲得割合（ノーマルを記録した日のみ）</h2><div id="statRatio"></div></div>
+  <div class="card"><h2>天井までの目安（参考）</h2><div id="statPity"></div></div>
+  <div class="card"><h2>衣装の出方</h2><div id="statCos"></div></div>
+</section>
+
+<!-- シーズン -->
+<section class="tab" id="tab-season">
+  <div class="card">
+    <h2>シーズン期間マスター</h2>
+    <p class="small muted">日付は「ゲーム内の日付」（設定の切替時刻で区切った日）です。終了日はその日を含みます。状態を「目安」にすると、カレンダーで点線表示になります（公式が「2月下旬」のように日付を出していない場合）。正式な日付が出たら開始日を直して「確定」にしてください。未判明の欄は空欄のままでOK。編集した行は、このHTMLを新しい版に差し替えても自分の値が優先されます。</p>
+    <div style="overflow-x:auto"><table id="seasonTable"></table></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="seasonAdd">行を追加</button></div>
+  </div>
+</section>
+
+<!-- 設定 -->
+<section class="tab" id="tab-settings">
+  <div class="card">
+    <h2>設定</h2>
+    <table>
+      <tr><td>日付の切替時刻</td><td><input type="number" id="setReset" min="0" max="23" style="width:64px"> 時（日本時間）</td><td class="small muted">既定5時（ゲーム内表記で確認済み）。</td></tr>
+      <tr><td>レジェンド上限／日</td><td><input type="number" id="setLimL" min="1" max="99" style="width:64px"></td><td class="small muted">既定2</td></tr>
+      <tr><td>エピック上限／日</td><td><input type="number" id="setLimE" min="1" max="99" style="width:64px"></td><td class="small muted">既定4</td></tr>
+      <tr><td>ノーマルも記録する</td><td><input type="checkbox" id="setDetailed"></td><td class="small muted">オフにするとノーマルのボタンを隠します（記録済みデータは消えません）。</td></tr>
+      <tr><td>レジェンド時に衣装を聞く</td><td><input type="checkbox" id="setAskCos"></td><td class="small muted">オンだと＋レジェンド直後に15種の選択肢を表示します。</td></tr>
+      <tr><td>天井回数（参考）</td><td>L <input type="number" id="setPityL" min="1" style="width:56px"> / E <input type="number" id="setPityE" min="1" style="width:56px"></td><td class="small muted">攻略サイト記載値: レジェンド20回・エピック10回</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h2>バックアップ</h2>
+    <p class="small muted">データはこのブラウザの中（localStorage）だけに保存され、外部には送信されません。ブラウザのデータ削除や別PC・別ブラウザでは引き継がれないので、ときどき書き出してください。</p>
+    <div class="row">
+      <button class="btn" id="btnExport">JSONを書き出す</button>
+      <label class="btn">JSONを読み込む<input type="file" id="fileImport" accept=".json,application/json" style="display:none"></label>
+      <button class="btn" id="btnWipe" style="border-color:var(--warn)">全データ削除</button>
+    </div>
+    <p class="small muted" id="storageInfo"></p>
+  </div>
+  <div class="card small muted">
+    <b>このツールの前提（推測を含む）</b>
+    <ul class="notes">
+      <li>1日の区切り・上限リセットは日本時間 朝5時（ゲーム内表記で確認済み）。</li>
+      <li>S0 は 2026/10/29（リリース日）開始、12/25 4:59 終了。後半は 11/7 5:00 から。</li>
+      <li>S1〜S4 の開始は公式ロードマップ準拠（S1: 12/25、S2: 2027年2月下旬、S3: 4月中旬、S4: 6月中旬以降）。日付未確定のS2〜S4は 2/25・4/15・6/15 を仮置きし「目安」表示。各シーズンの後半開始日は未発表。</li>
+      <li>衣装は「シーズンごとに別の15種（レジェンド5部位＋エピック5部位×色違い2）」と仮定し、シーズン別にチェックを分けています。</li>
+      <li>天井回数・確率上昇の数え方（上限到達後の挑戦が数に入るか等）は不明。天井表示は参考値です。</li>
+    </ul>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ===== 定数・既定値（ツール更新時はここを書き換える） ===== */
+const LS_KEY = 'mho-anon-tracker';
+const SCHEMA = 1;
+const PARTS = ['頭','胴','腕','腰','脚'];
+const DEFAULT_SEASONS = [
+  {id:'S0', name:'S0 双陽照らす輝きの島', start:'2026-10-29', half:'2026-11-07', end:'2026-12-24', status:'確定', note:'10/29リリース開始、後半11/7 5:00〜、12/25 4:59終了'},
+  {id:'S1', name:'S1 灼日の空、蒼光の夜', start:'2026-12-25', half:'', end:'', status:'確定', note:'公式ロードマップ: 2026年12月25日開始。後半開始日は未発表'},
+  {id:'S2', name:'S2 蒼雷幻舞', start:'2027-02-25', half:'', end:'', status:'目安', note:'公式: 2027年2月下旬（開始日は仮置き）'},
+  {id:'S3', name:'S3', start:'2027-04-15', half:'', end:'', status:'目安', note:'公式: 2027年4月中旬（名称未発表・開始日は仮置き）'},
+  {id:'S4', name:'S4', start:'2027-06-15', half:'', end:'', status:'目安', note:'公式: 2027年6月中旬以降（名称未発表・開始日は仮置き）'},
+];
+/* 衣装名マスター（シーズンID → 衣装ID → 名前）。公開版で更新すると、自分で名前を編集していない人には自動で反映される。
+   衣装ID: L0〜L4=レジェンド頭/胴/腕/腰/脚, E0a〜E4a=エピックA頭〜脚, E0b〜E4b=エピックB頭〜脚 */
+const DEFAULT_COSTUME_NAMES = {
+  // S0: { L0:'○○ヘルム', ... },
+};
+const SEASON_COLORS = ['#5aa9ff','#4cc38a','#ff8a5a','#d46bff','#f2d84b','#5ae0d6','#ff6b9a'];
+const DEFAULT_SETTINGS = {resetHour:5, tzOffset:9, limitE:4, limitL:2, detailed:true, askCos:true, pityE:10, pityL:20};
+
+function costumeIds(){
+  const ids = [];
+  PARTS.forEach((p,i)=>ids.push({id:'L'+i, rank:'L', part:i, def:'レジェンド '+p}));
+  PARTS.forEach((p,i)=>ids.push({id:'E'+i+'a', rank:'E', part:i, def:'エピックA '+p}));
+  PARTS.forEach((p,i)=>ids.push({id:'E'+i+'b', rank:'E', part:i, def:'エピックB '+p}));
+  return ids;
+}
+const COSTUMES = costumeIds();
+
+/* ===== 状態 ===== */
+let state = load();
+let selDay = gameDay(new Date());
+let calMonth = selDay.slice(0,7);
+let pendingLegendId = null;
+
+function blankState(){
+  return {schema:SCHEMA, settings:{...DEFAULT_SETTINGS}, events:[], seasonOverrides:{}, extraSeasons:[], costumes:{}};
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(!raw) return blankState();
+    return normalize(JSON.parse(raw));
+  }catch(e){ console.error(e); return blankState(); }
+}
+function normalize(s){
+  const b = blankState();
+  if(!s || typeof s !== 'object') return b;
+  b.settings = {...DEFAULT_SETTINGS, ...(s.settings||{})};
+  b.events = Array.isArray(s.events) ? s.events.filter(e=>e && /^\d{4}-\d{2}-\d{2}$/.test(e.day) && ['N','E','L'].includes(e.type)) : [];
+  b.seasonOverrides = s.seasonOverrides || {};
+  b.extraSeasons = Array.isArray(s.extraSeasons) ? s.extraSeasons : [];
+  b.costumes = s.costumes || {};
+  return b;
+}
+function save(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+  catch(e){ toast('保存に失敗しました: '+e.message); }
+}
+
+/* ===== 日付ユーティリティ ===== */
+function gameDay(date){
+  const st = state.settings;
+  const ms = date.getTime() + (st.tzOffset*60 - st.resetHour*60)*60000;
+  return new Date(ms).toISOString().slice(0,10);
+}
+function nextResetDate(){
+  const st = state.settings;
+  const [y,m,d] = gameDay(new Date()).split('-').map(Number);
+  return new Date(Date.UTC(y, m-1, d+1, st.resetHour - st.tzOffset, 0, 0));
+}
+function addDays(day, n){
+  const [y,m,d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y,m-1,d+n)).toISOString().slice(0,10);
+}
+function dayDiff(a,b){ // b - a
+  const pa=a.split('-').map(Number), pb=b.split('-').map(Number);
+  return Math.round((Date.UTC(pb[0],pb[1]-1,pb[2]) - Date.UTC(pa[0],pa[1]-1,pa[2]))/86400000);
+}
+function fmtDay(day){
+  const [y,m,d] = day.split('-').map(Number);
+  const w = '日月火水木金土'[new Date(Date.UTC(y,m-1,d)).getUTCDay()];
+  return `${y}/${m}/${d}（${w}）`;
+}
+
+/* ===== シーズン ===== */
+function seasons(){
+  const list = DEFAULT_SEASONS.map(s=>({...s, ...(state.seasonOverrides[s.id]||{}), edited: !!state.seasonOverrides[s.id]}));
+  state.extraSeasons.forEach(s=>list.push({...s, edited:true, extra:true}));
+  return list;
+}
+function seasonEnd(list, i){
+  const s = list[i];
+  if(s.end) return s.end;
+  const nx = list.slice(i+1).find(x=>x.start);
+  return nx ? addDays(nx.start,-1) : '';
+}
+function seasonOf(day){
+  const list = seasons();
+  for(let i=0;i<list.length;i++){
+    const s = list[i];
+    if(!s.start) continue;
+    const end = seasonEnd(list,i);
+    if(day >= s.start && (!end || day <= end)){
+      const half = s.half ? (day >= s.half ? '後半' : '前半') : '';
+      const nx = list.slice(i+1).find(x=>x.start);
+      const endTentative = !s.end && !!nx && nx.status==='目安';
+      return {season:s, index:i, half, end, tentative: s.status==='目安', endTentative};
+    }
+  }
+  return null;
+}
+function currentSeasonId(){
+  const so = seasonOf(gameDay(new Date()));
+  return so ? so.season.id : (seasons()[0]||{}).id;
+}
+
+/* ===== イベント集計 ===== */
+function dayEvents(day){ return state.events.filter(e=>e.day===day); }
+function dayCounts(day){
+  const c = {N:0,E:0,L:0};
+  dayEvents(day).forEach(e=>c[e.type]++);
+  return c;
+}
+function addEvent(type){
+  const c = dayCounts(selDay);
+  const st = state.settings;
+  if(type==='E' && c.E >= st.limitE) return;
+  if(type==='L' && c.L >= st.limitL) return;
+  const ev = {id: Date.now().toString(36)+Math.random().toString(36).slice(2,6), ts: Date.now(), day: selDay, type};
+  state.events.push(ev);
+  save();
+  if(type==='L' && st.askCos){ pendingLegendId = ev.id; }
+  render();
+}
+function removeLast(type){
+  for(let i=state.events.length-1;i>=0;i--){
+    const e = state.events[i];
+    if(e.day===selDay && e.type===type){
+      state.events.splice(i,1);
+      if(pendingLegendId===e.id) pendingLegendId=null;
+      save(); render(); return;
+    }
+  }
+}
+
+/* ===== 衣装 ===== */
+function cosData(sid){
+  if(!state.costumes[sid]) state.costumes[sid] = {owned:{}, names:{}};
+  const c = state.costumes[sid];
+  c.owned = c.owned || {}; c.names = c.names || {};
+  return c;
+}
+function cosName(sid, id){
+  const c = state.costumes[sid];
+  return (c && c.names && c.names[id]) || (DEFAULT_COSTUME_NAMES[sid]||{})[id] || COSTUMES.find(x=>x.id===id).def;
+}
+function drawCounts(sid){
+  const cnt = {};
+  state.events.forEach(e=>{
+    if(e.type==='L' && e.cos && (e.cosSeason||sid)===sid){ cnt[e.cos]=(cnt[e.cos]||0)+1; }
+  });
+  return cnt;
+}
+function isOwned(sid, id){
+  const c = cosData(sid);
+  if(c.owned[id]===false) return false;
+  return !!c.owned[id] || !!drawCounts(sid)[id];
+}
+
+/* ===== 描画: 記録 ===== */
+function renderToday(){
+  const st = state.settings;
+  const today = gameDay(new Date());
+  const c = dayCounts(selDay);
+  const diff = dayDiff(today, selDay);
+  document.getElementById('dayTitle').textContent = fmtDay(selDay) + (diff===0 ? '（今日）' : diff<0 ? `（${-diff}日前）` : `（${diff}日後）`);
+  const so = seasonOf(selDay);
+  document.getElementById('daySeason').textContent = so ? `${so.season.name}${so.tentative?'（期間は目安）':''}${so.half?' '+so.half:''}${so.end?'（〜'+fmtDay(so.end)+(so.endTentative?'ごろ・目安':'')+'）':''}` : 'シーズン期間外／未登録';
+  const pips = (el, n, max, cls)=>{ el.innerHTML = Array.from({length:max},(_,i)=>`<div class="pip ${cls} ${i<n?'on':''}"></div>`).join(''); };
+  pips(document.getElementById('pipsE'), c.E, st.limitE, 'epic');
+  pips(document.getElementById('pipsL'), c.L, st.limitL, 'legend');
+  document.getElementById('remE').textContent = `${c.E}/${st.limitE}　残り ${Math.max(0,st.limitE-c.E)}`;
+  document.getElementById('remL').textContent = `${c.L}/${st.limitL}　残り ${Math.max(0,st.limitL-c.L)}`;
+  document.getElementById('incE').disabled = c.E>=st.limitE;
+  document.getElementById('incL').disabled = c.L>=st.limitL;
+  document.getElementById('decE').disabled = c.E===0;
+  document.getElementById('decL').disabled = c.L===0;
+  document.getElementById('decN').disabled = c.N===0;
+  document.getElementById('numN').textContent = c.N;
+  document.getElementById('rowN').style.display = st.detailed ? '' : 'none';
+  const fullE = c.E>=st.limitE, fullL = c.L>=st.limitL;
+  let b = '';
+  if(fullE && fullL) b = '<div class="banner ok">レジェンド・エピックともに上限到達。この日はもう依頼書を買わなくてOK。</div>';
+  else if(fullL) b = '<div class="banner warn">レジェンド上限到達。残りはエピック狙い（あと '+(st.limitE-c.E)+'）。</div>';
+  else if(fullE) b = '<div class="banner warn">エピック上限到達。残りはレジェンド狙い（あと '+(st.limitL-c.L)+'）。</div>';
+  document.getElementById('dayBanner').innerHTML = b;
+  // 衣装ピッカー
+  const pb = document.getElementById('pickerBox');
+  const pend = pendingLegendId && state.events.find(e=>e.id===pendingLegendId);
+  if(pend){
+    const sid = (seasonOf(pend.day)||{season:{id:currentSeasonId()}}).season.id;
+    pb.style.display='';
+    document.getElementById('picker').innerHTML = COSTUMES.map(x=>`<button class="btn ${x.rank} ${isOwned(sid,x.id)?'own':''}" data-cos="${x.id}" title="${isOwned(sid,x.id)?'所持済み':''}">${esc(cosName(sid,x.id))}</button>`).join('');
+  } else pb.style.display='none';
+  // その日の衣装
+  const got = dayEvents(selDay).filter(e=>e.type==='L');
+  const sid2 = (seasonOf(selDay)||{season:{id:currentSeasonId()}}).season.id;
+  document.getElementById('dayCos').innerHTML = got.length ? 'この日のレジェンド: ' + got.map(e=>e.cos ? esc(cosName(e.cosSeason||sid2, e.cos)) : '衣装未記録').join('、') : '';
+}
+
+/* ===== 描画: カレンダー ===== */
+function renderCal(){
+  const st = state.settings;
+  const [y,m] = calMonth.split('-').map(Number);
+  document.getElementById('calTitle').textContent = `${y}年${m}月`;
+  const first = `${calMonth}-01`;
+  const startDow = new Date(Date.UTC(y,m-1,1)).getUTCDay();
+  const start = addDays(first, -startDow);
+  const today = gameDay(new Date());
+  const list = seasons();
+  const counts = {};
+  state.events.forEach(e=>{ (counts[e.day] ||= {N:0,E:0,L:0})[e.type]++; });
+  let html = '日月火水木金土'.split('').map((w,i)=>`<div class="dow ${i===0?'sun':i===6?'sat':''}">${w}</div>`).join('');
+  for(let i=0;i<42;i++){
+    const day = addDays(start,i);
+    const c = counts[day] || {N:0,E:0,L:0};
+    const so = seasonOf(day);
+    let band='', tag='';
+    if(so){
+      const col = SEASON_COLORS[so.index % SEASON_COLORS.length];
+      band = so.tentative
+        ? `<div class="band" style="background:repeating-linear-gradient(90deg,${col} 0 4px,transparent 4px 8px)"></div>`
+        : `<div class="band" style="background:${col};opacity:${so.half==='後半'?0.45:1}"></div>`;
+      if(day===so.season.start) tag = esc(so.season.id)+(so.tentative?' 開始(目安)':' 開始');
+      else if(so.season.half && day===so.season.half) tag = esc(so.season.id)+' 後半';
+      else if(so.end && day===so.end) tag = esc(so.season.id)+(so.endTentative?' 最終日(目安)':' 最終日');
+    }
+    const bars = Array.from({length:st.limitE},(_,k)=>`<span class="b ${k<c.E?'e':''}"></span>`).join('');
+    const barsL = Array.from({length:st.limitL},(_,k)=>`<span class="b ${k<c.L?'l':''}"></span>`).join('');
+    const full = c.E>=st.limitE && c.L>=st.limitL;
+    const cls = ['cell', day.slice(0,7)!==calMonth?'out':'', day===today?'today':'', day===selDay?'sel':''].join(' ');
+    html += `<div class="${cls}" data-day="${day}"><div class="d"><span class="n">${Number(day.slice(8))}</span>${full?'<span class="ck" title="コンプリート">✓</span>':''}</div>`+
+      `<div class="tag">${tag}</div>`+
+      ((c.E||c.L||c.N) ? `<div class="bars">${barsL}</div><div class="bars">${bars}</div>${c.N?`<div class="ncount">N${c.N}</div>`:''}` : '')+
+      band+`</div>`;
+  }
+  document.getElementById('cal').innerHTML = html;
+}
+
+/* ===== 描画: 衣装 ===== */
+function renderCostume(){
+  const sel = document.getElementById('cosSeason');
+  const list = seasons();
+  const cur = sel.value || currentSeasonId();
+  sel.innerHTML = list.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  sel.value = list.some(s=>s.id===cur) ? cur : currentSeasonId();
+  const sid = sel.value;
+  const dc = drawCounts(sid);
+  const ownL = COSTUMES.filter(x=>x.rank==='L' && isOwned(sid,x.id)).length;
+  const ownE = COSTUMES.filter(x=>x.rank==='E' && isOwned(sid,x.id)).length;
+  document.getElementById('cosLProg').textContent = `${ownL}/5`;
+  document.getElementById('cosEProg').textContent = `${ownE}/10`;
+  document.getElementById('cosLBar').style.width = (ownL/5*100)+'%';
+  document.getElementById('cosEBar').style.width = (ownE/10*100)+'%';
+  let h = '<div></div>' + PARTS.map(p=>`<div class="muted small" style="text-align:center">${p}</div>`).join('');
+  const cell = x => `<div class="cos ${x.rank} ${isOwned(sid,x.id)?'own':''}" data-cos="${x.id}"><div class="nm">${esc(cosName(sid,x.id))}</div><div class="st">${isOwned(sid,x.id)?'✔ 所持':'未所持'}${dc[x.id]?' ・'+dc[x.id]+'回':''}</div></div>`;
+  h += '<div class="small legend-t">レジェンド</div>' + COSTUMES.filter(x=>x.rank==='L').map(cell).join('');
+  h += '<div class="small epic-t">エピックA</div>' + COSTUMES.filter(x=>x.rank==='E' && x.id.endsWith('a')).map(cell).join('');
+  h += '<div class="small epic-t">エピックB</div>' + COSTUMES.filter(x=>x.rank==='E' && x.id.endsWith('b')).map(cell).join('');
+  document.getElementById('cosGrid').innerHTML = h;
+}
+function openCosEdit(){
+  const sid = document.getElementById('cosSeason').value;
+  document.getElementById('cosEdit').innerHTML = '<table>'+COSTUMES.map(x=>`<tr><td class="small muted">${esc(x.def)}</td><td><input type="text" data-cosname="${x.id}" value="${esc(cosName(sid,x.id))}" style="width:100%"></td></tr>`).join('')+'</table>';
+  document.getElementById('cosEditCard').style.display='';
+}
+
+/* ===== 描画: 集計 ===== */
+function scopeDays(){
+  const v = document.getElementById('statScope').value;
+  if(v==='all') return ()=>true;
+  const list = seasons();
+  const i = list.findIndex(s=>s.id===v);
+  if(i<0 || !list[i].start) return ()=>false;
+  const end = seasonEnd(list,i);
+  return d => d>=list[i].start && (!end || d<=end);
+}
+function renderStats(){
+  const sel = document.getElementById('statScope');
+  const cur = sel.value || currentSeasonId();
+  sel.innerHTML = '<option value="all">全期間</option>' + seasons().map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  sel.value = [...sel.options].some(o=>o.value===cur) ? cur : 'all';
+  const inScope = scopeDays();
+  const st = state.settings;
+  const evs = state.events.filter(e=>inScope(e.day));
+  const byDay = {};
+  evs.forEach(e=>{ (byDay[e.day] ||= {N:0,E:0,L:0})[e.type]++; });
+  const days = Object.keys(byDay);
+  const totE = evs.filter(e=>e.type==='E').length, totL = evs.filter(e=>e.type==='L').length;
+  const fullDays = days.filter(d=>byDay[d].E>=st.limitE && byDay[d].L>=st.limitL).length;
+  const so = seasonOf(gameDay(new Date()));
+  let remainDays = '—';
+  if(so && so.end && sel.value===so.season.id) remainDays = (dayDiff(gameDay(new Date()), so.end)+1)+'日';
+  document.getElementById('statBasic').innerHTML = [
+    ['記録した日数', days.length+'日'], ['レジェンド合計', totL], ['エピック合計', totE],
+    ['両方上限まで取った日', fullDays+'日'], ['1日平均 L / E', days.length? (totL/days.length).toFixed(1)+' / '+(totE/days.length).toFixed(1) : '—'],
+    ['シーズン残り（今日含む）', remainDays],
+  ].map(([k,v])=>`<div><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  // 割合
+  const dDays = days.filter(d=>byDay[d].N>0);
+  let N=0,E=0,L=0; dDays.forEach(d=>{N+=byDay[d].N;E+=byDay[d].E;L+=byDay[d].L;});
+  const T = N+E+L;
+  const pct = x => T? (x/T*100).toFixed(1)+'%' : '—';
+  document.getElementById('statRatio').innerHTML = T ? `
+    <div class="small muted">対象 ${dDays.length}日 ／ 依頼 ${T}回（ノーマルを1回以上記録した日だけを集計）</div>
+    <div class="hbar"><div style="width:${L/T*100}%;background:var(--legend)">${L/T>0.08?'L '+pct(L):''}</div><div style="width:${E/T*100}%;background:var(--epic)">${E/T>0.08?'E '+pct(E):''}</div><div style="width:${N/T*100}%;background:var(--normal)">${N/T>0.08?'N '+pct(N):''}</div></div>
+    <div class="stat">
+      <div><div class="k legend-t">レジェンド</div><div class="v">${L}（${pct(L)}）</div></div>
+      <div><div class="k epic-t">エピック</div><div class="v">${E}（${pct(E)}）</div></div>
+      <div><div class="k normal-t">ノーマル</div><div class="v">${N}（${pct(N)}）</div></div>
+      <div><div class="k">依頼書代（3万×回数）</div><div class="v">${(T*3).toLocaleString()}万z</div></div>
+    </div>
+    <p class="small muted">※上限到達後に続けた分（必ずノーマルになる）も含むため、実際の排出率より低めに出ます。</p>` :
+    '<p class="small muted">まだデータがありません。設定で「ノーマルも記録する」をオンにして、ノーマルも＋していくと表示されます。</p>';
+  // 天井
+  const all = [...state.events].sort((a,b)=>a.ts-b.ts);
+  const sinceE = (()=>{ let n=0; for(let i=all.length-1;i>=0;i--){ if(all[i].type==='E') break; n++; } return n; })();
+  const sinceL = (()=>{ let n=0; for(let i=all.length-1;i>=0;i--){ if(all[i].type==='L') break; n++; } return n; })();
+  document.getElementById('statPity').innerHTML = st.detailed ? `
+    <div class="stat">
+      <div><div class="k legend-t">前回レジェンドから</div><div class="v">${sinceL}回</div><div class="k">天井 ${st.pityL}回まであと ${Math.max(0,st.pityL-sinceL)}</div></div>
+      <div><div class="k epic-t">前回エピックから</div><div class="v">${sinceE}回</div><div class="k">天井 ${st.pityE}回まであと ${Math.max(0,st.pityE-sinceE)}</div></div>
+    </div>
+    <p class="small muted">※全報酬（ノーマル含む）を漏れなく記録している場合のみ正確。天井の正確な数え方はゲーム側で未公表のため目安です。</p>` :
+    '<p class="small muted">ノーマルを記録しない設定のため表示していません。</p>';
+  // 衣装
+  const sid = sel.value==='all' ? currentSeasonId() : sel.value;
+  const lev = evs.filter(e=>e.type==='L');
+  const withCos = lev.filter(e=>e.cos);
+  const lc = withCos.filter(e=>e.cos.startsWith('L')).length;
+  const ec = withCos.length - lc;
+  const seen = new Set(); let dup=0;
+  withCos.forEach(e=>{ const k=(e.cosSeason||'')+e.cos; if(seen.has(k)) dup++; else seen.add(k); });
+  document.getElementById('statCos').innerHTML = withCos.length ? `
+    <div class="stat">
+      <div><div class="k">衣装を記録したレジェンド</div><div class="v">${withCos.length} / ${lev.length}回</div></div>
+      <div><div class="k legend-t">レジェンド衣装</div><div class="v">${lc}（${(lc/withCos.length*100).toFixed(0)}%）</div><div class="k">均等なら 33%</div></div>
+      <div><div class="k epic-t">エピック衣装</div><div class="v">${ec}（${(ec/withCos.length*100).toFixed(0)}%）</div><div class="k">均等なら 67%</div></div>
+      <div><div class="k">ダブり</div><div class="v">${dup}回</div></div>
+    </div>` : '<p class="small muted">レジェンド記録時に衣装を選ぶと、ここに集計されます。</p>';
+}
+
+/* ===== 描画: シーズン ===== */
+function renderSeason(){
+  const list = seasons();
+  let h = '<tr><th>ID</th><th>名前</th><th>開始日</th><th>後半開始日</th><th>終了日（含む）</th><th>状態</th><th>メモ</th><th></th></tr>';
+  list.forEach((s,i)=>{
+    const autoEnd = !s.end ? seasonEnd(list,i) : '';
+    h += `<tr data-sid="${esc(s.id)}">
+      <td><span class="sw" style="background:${SEASON_COLORS[i%SEASON_COLORS.length]}"></span>${esc(s.id)}</td>
+      <td><input type="text" data-f="name" value="${esc(s.name)}" style="width:160px"></td>
+      <td><input type="date" data-f="start" value="${esc(s.start)}"></td>
+      <td><input type="date" data-f="half" value="${esc(s.half)}"></td>
+      <td><input type="date" data-f="end" value="${esc(s.end)}">${autoEnd?`<div class="small muted">空欄→次シーズン前日（${autoEnd}）扱い</div>`:''}</td>
+      <td><select data-f="status">${['確定','目安','未判明'].concat(['確定','目安','未判明'].includes(s.status)?[]:[s.status]).map(o=>`<option ${o===s.status?'selected':''}>${esc(o)}</option>`).join('')}</select></td>
+      <td><input type="text" data-f="note" value="${esc(s.note)}" style="width:200px"></td>
+      <td class="row"><button class="btn" data-act="save">保存</button>${s.extra?'<button class="btn" data-act="del">削除</button>':(s.edited?'<button class="btn" data-act="reset" title="同梱の既定値に戻す">既定に戻す</button>':'')}</td>
+    </tr>`;
+  });
+  document.getElementById('seasonTable').innerHTML = h;
+}
+
+/* ===== 描画: 設定 ===== */
+function renderSettings(){
+  const st = state.settings;
+  document.getElementById('setReset').value = st.resetHour;
+  document.getElementById('setLimE').value = st.limitE;
+  document.getElementById('setLimL').value = st.limitL;
+  document.getElementById('setDetailed').checked = st.detailed;
+  document.getElementById('setAskCos').checked = st.askCos;
+  document.getElementById('setPityE').value = st.pityE;
+  document.getElementById('setPityL').value = st.pityL;
+  document.getElementById('storageInfo').textContent = `記録件数: ${state.events.length}件 ／ 保存サイズ: 約${Math.ceil(JSON.stringify(state).length/1024)}KB`;
+}
+
+function renderHeader(){
+  const so = seasonOf(gameDay(new Date()));
+  document.getElementById('hdrInfo').textContent = so ? `${so.season.name}${so.half?' '+so.half:''}${so.end?'（〜'+so.end.slice(5).replace('-','/')+(so.endTentative?'ごろ':'')+'）':''}` : 'シーズン未登録の期間';
+  const ms = nextResetDate() - new Date();
+  const h = Math.floor(ms/3600000), m = Math.floor(ms%3600000/60000);
+  document.getElementById('hdrReset').textContent = `次の日付切替（${state.settings.resetHour}:00）まで ${h}時間${m}分`;
+}
+
+function render(){
+  renderHeader(); renderToday(); renderCal(); renderCostume(); renderStats(); renderSeason(); renderSettings();
+}
+
+/* ===== ヘルパ ===== */
+function esc(s){ return String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+let toastT;
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toastT); toastT=setTimeout(()=>t.style.display='none',2200); }
+
+/* ===== イベント登録 ===== */
+document.getElementById('tabs').addEventListener('click', e=>{
+  const b = e.target.closest('button[data-tab]'); if(!b) return;
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active', x===b));
+  document.querySelectorAll('section.tab').forEach(s=>s.classList.toggle('active', s.id==='tab-'+b.dataset.tab));
+});
+document.getElementById('incE').onclick = ()=>addEvent('E');
+document.getElementById('incL').onclick = ()=>addEvent('L');
+document.getElementById('incN').onclick = ()=>addEvent('N');
+document.getElementById('decE').onclick = ()=>removeLast('E');
+document.getElementById('decL').onclick = ()=>removeLast('L');
+document.getElementById('decN').onclick = ()=>removeLast('N');
+document.getElementById('picker').addEventListener('click', e=>{
+  const b = e.target.closest('button[data-cos]'); if(!b) return;
+  const ev = state.events.find(x=>x.id===pendingLegendId);
+  if(ev){
+    ev.cos = b.dataset.cos;
+    ev.cosSeason = (seasonOf(ev.day)||{season:{id:currentSeasonId()}}).season.id;
+    const c = cosData(ev.cosSeason); if(c.owned[ev.cos]===false) delete c.owned[ev.cos];
+    toast(cosName(ev.cosSeason, ev.cos)+' を記録しました');
+  }
+  pendingLegendId = null; save(); render();
+});
+document.getElementById('pickSkip').onclick = ()=>{ pendingLegendId=null; render(); };
+document.getElementById('cal').addEventListener('click', e=>{
+  const c = e.target.closest('.cell'); if(!c) return;
+  selDay = c.dataset.day; pendingLegendId=null;
+  if(selDay.slice(0,7)!==calMonth) calMonth = selDay.slice(0,7);
+  render();
+});
+function shiftMonth(n){ const [y,m]=calMonth.split('-').map(Number); calMonth = new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7); renderCal(); }
+document.getElementById('calPrev').onclick = ()=>shiftMonth(-1);
+document.getElementById('calNext').onclick = ()=>shiftMonth(1);
+document.getElementById('calToday').onclick = ()=>{ selDay=gameDay(new Date()); calMonth=selDay.slice(0,7); render(); };
+
+document.getElementById('cosSeason').onchange = ()=>{ renderCostume(); document.getElementById('cosEditCard').style.display='none'; };
+document.getElementById('cosGrid').addEventListener('click', e=>{
+  const c = e.target.closest('.cos'); if(!c) return;
+  const sid = document.getElementById('cosSeason').value;
+  const d = cosData(sid), id = c.dataset.cos;
+  d.owned[id] = !isOwned(sid,id);
+  if(d.owned[id] && !drawCounts(sid)[id]) d.owned[id]=true;
+  save(); render();
+});
+document.getElementById('cosRename').onclick = openCosEdit;
+document.getElementById('cosBulkApply').onclick = ()=>{
+  const lines = document.getElementById('cosBulk').value.split(/\r?\n/).map(x=>x.replace(/^\s*\d+[.)、\s]+/,'').trim());
+  while(lines.length && lines[lines.length-1]==='') lines.pop();
+  if(lines.length!==15){ toast('15行ではありません（'+lines.length+'行）。順番がずれていないか確認してください'); }
+  const inputs = [...document.querySelectorAll('[data-cosname]')];
+  inputs.forEach((inp,i)=>{ if(i<lines.length){ inp.value = lines[i] || COSTUMES.find(x=>x.id===inp.dataset.cosname).def; } });
+};
+document.getElementById('cosEditClose').onclick = ()=>document.getElementById('cosEditCard').style.display='none';
+document.getElementById('cosEditSave').onclick = ()=>{
+  const sid = document.getElementById('cosSeason').value;
+  const d = cosData(sid);
+  document.querySelectorAll('[data-cosname]').forEach(inp=>{
+    const id = inp.dataset.cosname, v = inp.value.trim(), def = (DEFAULT_COSTUME_NAMES[sid]||{})[id] || COSTUMES.find(x=>x.id===id).def;
+    if(v && v!==def) d.names[id]=v; else delete d.names[id];
+  });
+  save(); render(); toast('名称を保存しました');
+};
+document.getElementById('statScope').onchange = renderStats;
+
+document.getElementById('seasonTable').addEventListener('click', e=>{
+  const b = e.target.closest('button[data-act]'); if(!b) return;
+  const tr = b.closest('tr'); const sid = tr.dataset.sid;
+  const extraIdx = state.extraSeasons.findIndex(s=>s.id===sid);
+  if(b.dataset.act==='reset'){ delete state.seasonOverrides[sid]; }
+  else if(b.dataset.act==='del'){ if(extraIdx>=0) state.extraSeasons.splice(extraIdx,1); }
+  else {
+    const v = {}; tr.querySelectorAll('[data-f]').forEach(inp=>v[inp.dataset.f]=inp.value.trim());
+    if(v.start && v.end && v.end < v.start){ toast('終了日が開始日より前です'); return; }
+    if(v.half && ((v.start && v.half<v.start) || (v.end && v.half>v.end))){ toast('後半開始日が期間外です'); return; }
+    if(extraIdx>=0) state.extraSeasons[extraIdx] = {id:sid, ...v};
+    else state.seasonOverrides[sid] = v;
+    toast(sid+' を保存しました');
+  }
+  save(); render();
+});
+document.getElementById('seasonAdd').onclick = ()=>{
+  const ids = seasons().map(s=>s.id);
+  let n = ids.length; while(ids.includes('S'+n)) n++;
+  state.extraSeasons.push({id:'S'+n, name:'S'+n, start:'', half:'', end:'', status:'未判明', note:''});
+  save(); render();
+};
+
+function bindSetting(id, key, conv){
+  document.getElementById(id).addEventListener('change', e=>{
+    const v = conv(e.target);
+    if(v===null || (typeof v==='number' && !isFinite(v))) { renderSettings(); return; }
+    state.settings[key] = v; save(); selDay = key==='resetHour' ? gameDay(new Date()) : selDay; render();
+  });
+}
+const intIn = (min,max)=>t=>{ const n=parseInt(t.value,10); return (isNaN(n)||n<min||n>max)?null:n; };
+bindSetting('setReset','resetHour', intIn(0,23));
+bindSetting('setLimE','limitE', intIn(1,99));
+bindSetting('setLimL','limitL', intIn(1,99));
+bindSetting('setPityE','pityE', intIn(1,999));
+bindSetting('setPityL','pityL', intIn(1,999));
+bindSetting('setDetailed','detailed', t=>t.checked);
+bindSetting('setAskCos','askCos', t=>t.checked);
+
+document.getElementById('btnExport').onclick = ()=>{
+  const blob = new Blob([JSON.stringify({app:'mho-anon-tracker', exportedAt:new Date().toISOString(), ...state}, null, 1)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'mho-anon-tracker-backup-'+gameDay(new Date()).replace(/-/g,'')+'.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+};
+document.getElementById('fileImport').onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    try{
+      const obj = JSON.parse(r.result);
+      if(obj.app!=='mho-anon-tracker' || !Array.isArray(obj.events)) throw new Error('このツールのバックアップではありません');
+      if(!confirm(`読み込むと現在のデータ（${state.events.length}件）を上書きします。よろしいですか？\n読み込むデータ: ${obj.events.length}件`)) return;
+      delete obj.app; delete obj.exportedAt;
+      state = normalize(obj); save(); selDay=gameDay(new Date()); calMonth=selDay.slice(0,7); render(); toast('読み込みました');
+    }catch(err){ toast('読み込み失敗: '+err.message); }
+    finally{ e.target.value=''; }
+  };
+  r.readAsText(f);
+};
+document.getElementById('btnWipe').onclick = ()=>{
+  if(!confirm('全データを削除します。先にJSONを書き出すことをおすすめします。削除しますか？')) return;
+  state = blankState(); save(); render(); toast('削除しました');
+};
+
+// 日付切替をまたいだら自動で「今日」に追従
+let lastToday = gameDay(new Date());
+setInterval(()=>{
+  const t = gameDay(new Date());
+  if(t!==lastToday){ if(selDay===lastToday){ selDay=t; calMonth=t.slice(0,7); } lastToday=t; render(); }
+  else renderHeader();
+}, 30000);
+window.addEventListener('storage', e=>{ if(e.key===LS_KEY){ state=load(); render(); } });
+
+render();
+</script>
+</body>
+</html>
