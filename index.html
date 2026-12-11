@@ -259,8 +259,9 @@ ul.notes li{margin:2px 0}
       <li>「フィールド全域（武器指定）」は「フィールドで○○武器を使って△△を狩る」の依頼用です。</li>
       <li>1回の狩猟で達成できる依頼を、なるべく少ない狩猟回数になるようまとめます（同じモンスター／同じ種族／「融光種」指定は融光種なら何でも、地域・武器・討伐/捕獲が両立するもの）。</li>
       <li>その日のレジェンド・エピックが両方上限に達したら、依頼を進めても当たりは出ません（確率表示は変わらないので注意）。保証回数は翌日に引き継がれます。</li>
-      <li>捕獲は「狩る」依頼にも数える前提です（「狩る」とまとめた依頼は捕獲でも達成）。融光種は捕獲できない前提です。</li>
-      <li>巣穴の依頼は、同じモンスター・同じ難易度どうしでのみまとめます。</li>
+      <li>捕獲は「狩る」依頼にも数えられます（「狩る」とまとめた依頼は捕獲でも達成）。融光種は捕獲できません。</li>
+      <li>巣穴の依頼は、同じモンスター・同じ難易度同士でのみまとめます。</li>
+      <li>牙竜種の「狩る」依頼は、小型の牙竜種（ジャグラス・ギルオス・シャムオス）でも達成できます。融光種の依頼は小型では達成できません。</li>
       <li>モンスターの出現地域は確認済みの目安です。出現しない組み合わせは薄く表示しますが、タップで登録できます。</li>
       <li>「✓ 完了」を押すと、その依頼の横に報酬ボタン（レジェンド／エピック／ノーマル／なし）が出ます。選ぶと今日の記録に入り、依頼が消えます。</li>
     </ul>
@@ -777,6 +778,10 @@ const Q_MONSTERS = [
   {id:'tzitzi',   name:'ツィツィヤック',   sp:1, n:[3],     r:[3]},
   {id:'paolumu',  name:'パオウルムー',     sp:3, n:[3],     r:[3]},
   {id:'legiana',  name:'レイギエナ',       sp:3, n:[3],     r:[3]},
+  // 小型の牙竜種：牙竜種の「狩る」依頼だけは小型でも達成できる（融光種・捕獲・巣穴は対象外）。出現地域は目安
+  {id:'s_jagras', name:'ジャグラス（小型）', sp:0, n:[0,3], r:[], small:true},
+  {id:'s_girros', name:'ギルオス（小型）',   sp:0, n:[2],   r:[], small:true},
+  {id:'s_shamos', name:'シャムオス（小型）', sp:0, n:[3],   r:[], small:true},
 ];
 const Q_ROMAN = ['','I','II','III','IV','V','VI'];
 const Q_MAX = 10;
@@ -827,7 +832,7 @@ function qProfiles(quests){
     Q_MONSTERS.forEach(m=>{
       [[false,m.n],[true,m.r]].forEach(([rad,regs])=>regs.forEach(region=>{
         ['melee','ranged'].forEach(weapon=>['hunt','cap'].forEach(action=>{
-          if(rad && action==='cap') return;
+          if((rad || m.small) && action==='cap') return;
           ps.push({kind:'field', mon:m.id, rad, region, weapon, action});
         }));
       }));
@@ -889,6 +894,7 @@ function qAdd(cond){
 }
 /* 完了→その依頼の横に報酬ボタンを出す。報酬を選んだら依頼を消して記録 */
 const qAwaiting = new Set();
+let qPlanCache = null;
 function qComplete(uids){ uids.forEach(u=>qAwaiting.add(u)); renderQuests(); }
 function qReward(uid, type){
   if(type){
@@ -924,7 +930,16 @@ function pickCos(id){
 function renderQuests(){
   const qs = state.quests;
   [...qAwaiting].forEach(u=>{ if(!qs.some(q=>q.uid===u)) qAwaiting.delete(u); });
-  const plan = qPlan(qs);
+  // 報酬を選んでいる間は並び順を固定する（まとめの件数が減っても入れ替えない）
+  let plan;
+  if(qAwaiting.size && qPlanCache){
+    const byUid = Object.fromEntries(qs.map(q=>[q.uid,q]));
+    plan = qPlanCache.map(g=>({...g, items:g.uids.map(u=>byUid[u]).filter(Boolean)})).filter(g=>g.items.length);
+    const known = new Set(plan.flatMap(g=>g.items.map(q=>q.uid)));
+    const fresh = qs.filter(q=>!known.has(q.uid));
+    if(fresh.length) plan = plan.concat(qPlan(fresh));
+  } else plan = qPlan(qs);
+  qPlanCache = plan.map(g=>({...g, uids:g.items.map(q=>q.uid)}));
   document.getElementById('qCount').textContent = `${qs.length}/${Q_MAX}`;
   const dupCount = {}; qs.forEach(q=>{ const k=qKey(q); dupCount[k]=(dupCount[k]||0)+1; });
   document.getElementById('qSummary').textContent = qs.length ? `→ ${plan.length}回の狩猟で全部達成` : '';
@@ -965,7 +980,7 @@ function renderQuests(){
   sel.value = String(state.nestDiff||1);
   const btn = (cond, txt, dim)=>`<button class="qb ${cond.action==='cap'?'cap':'hunt'} ${dim?'dim':''}" data-qadd='${esc(JSON.stringify(cond))}'>${txt}</button>`;
   const diff = state.nestDiff||1;
-  document.getElementById('qAddNest').innerHTML = `<table class="qgrid lined ngrid"><tr><th></th><th colspan="2">通常種</th><th class="legend-t">融光種</th></tr>${Q_MONSTERS.map(m=>`<tr>
+  document.getElementById('qAddNest').innerHTML = `<table class="qgrid lined ngrid"><tr><th></th><th colspan="2">通常種</th><th class="legend-t">融光種</th></tr>${Q_MONSTERS.filter(m=>!m.small).map(m=>`<tr>
       <th class="rowh">${esc(m.name)}</th>
       <td>${btn({kind:'nest',mon:m.id,rad:false,diff,action:'hunt'},'狩る')}</td>
       <td>${btn({kind:'nest',mon:m.id,rad:false,diff,action:'cap'},'捕獲')}</td>
