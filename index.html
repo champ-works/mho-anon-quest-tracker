@@ -258,6 +258,7 @@ ul.notes li{margin:2px 0}
     <ul class="notes">
       <li>「フィールド全域（武器指定）」は「フィールドで○○武器を使って△△を狩る」の依頼用です。</li>
       <li>1回の狩猟で達成できる依頼を、なるべく少ない狩猟回数になるようまとめます（同じモンスター／同じ種族／「融光種」指定は融光種なら何でも、地域・武器・討伐/捕獲が両立するもの）。</li>
+      <li>その日のレジェンド・エピックが両方上限に達したら、依頼を進めても当たりは出ません（確率表示は変わらないので注意）。保証回数は翌日に引き継がれます。</li>
       <li>捕獲は「狩る」依頼にも数える前提です（「狩る」とまとめた依頼は捕獲でも達成）。融光種は捕獲できない前提です。</li>
       <li>巣穴の依頼は、同じモンスター・同じ難易度どうしでのみまとめます。</li>
       <li>モンスターの出現地域は確認済みの目安です。出現しない組み合わせは薄く表示しますが、タップで登録できます。</li>
@@ -278,7 +279,7 @@ ul.notes li{margin:2px 0}
     <h2>エピック衣装（第二目標） <span id="cosEProg" class="epic-t"></span></h2>
     <div class="progress"><div id="cosEBar" style="background:var(--epic)"></div></div>
     <div class="cos-grid" id="cosGrid"></div>
-    <p class="small muted">クリックで所持／未所持を切り替え（ゲーム内で確認した分の手動チェック用）。記録タブでレジェンド時に選んだ衣装は自動でチェックされます。数字はレジェンド記録で引いた回数（ダブり確認用）。</p>
+    <p class="small muted">クリックで所持／未所持を切り替え（ゲーム内で確認した分の手動チェック用）。記録タブでレジェンド時に選んだ衣装は自動でチェックされます。数字はレジェンド記録で引いた回数。衣装は未所持のものから出てダブらないようです（プレイヤー確認）。</p>
   </div>
   <div class="card" id="cosEditCard" style="display:none">
     <h2>名称編集（このシーズンのみ）</h2>
@@ -341,7 +342,9 @@ ul.notes li{margin:2px 0}
       <li>S0 は 2026/10/29（リリース日）開始、12/25 4:59 終了。後半は 11/7 5:00 から。</li>
       <li>S1〜S4 の開始は公式ロードマップ準拠（S1: 12/25、S2: 2027年2月下旬、S3: 4月中旬、S4: 6月中旬以降）。日付未確定のS2〜S4は 2/25・4/15・6/15 を仮置きし「目安」表示。各シーズンの後半開始日は未発表。</li>
       <li>衣装は「シーズンごとに別の15種（レジェンド5部位＋エピック5部位×色違い2）」と仮定し、シーズン別にチェックを分けています。</li>
-      <li>1日の上限（レジェンド2・エピック4）は「天井による確定の回数上限」で、通常の当たりには上限がない、という情報もあります（未確認）。確認できるまでは上限表示はこのままにしています。</li>
+      <li>1日の上限（レジェンド2・エピック4）は、通常の当たりも含めた1日あたりの獲得上限です（ゲーム内の警告文で確認済み）。上限に達すると、依頼を続けてもその日はレジェンド／エピックは出ません。</li>
+      <li>上限に達したあとも、依頼画面の確率表示（例: レジェンド4%）はそのまま表示されます。上限到達後の確率表示は当てにしないでください。</li>
+      <li>保証回数（天井までのカウント）は翌日に自動で引き継がれます（ゲーム内の警告文より）。</li>
       <li>天井回数・確率上昇の数え方（上限到達後の挑戦が数に入るか等）は不明。天井表示は参考値です。</li>
     </ul>
   </div>
@@ -545,7 +548,7 @@ function renderToday(){
   document.getElementById('rowN').style.display = st.detailed ? '' : 'none';
   const fullE = c.E>=st.limitE, fullL = c.L>=st.limitL;
   let b = '';
-  if(fullE && fullL) b = '<div class="banner ok">レジェンド・エピックともに上限到達。この日はもう依頼書を買わなくてOK。</div>';
+  if(fullE && fullL) b = '<div class="banner ok">レジェンド・エピックともに上限到達。この日はもう依頼書を買わなくてOK（保証回数は明日に引き継がれます）。</div>';
   else if(fullL) b = '<div class="banner warn">レジェンド上限到達。残りはエピック狙い（あと '+(st.limitE-c.E)+'）。</div>';
   else if(fullE) b = '<div class="banner warn">エピック上限到達。残りはレジェンド狙い（あと '+(st.limitL-c.L)+'）。</div>';
   document.getElementById('dayBanner').innerHTML = b;
@@ -927,8 +930,11 @@ function renderQuests(){
   document.getElementById('qSummary').textContent = qs.length ? `→ ${plan.length}回の狩猟で全部達成` : '';
   const c = dayCounts(gameDay(new Date())), st = state.settings;
   document.getElementById('qToday').innerHTML = `今日 <span class="legend-t">レジェンド ${c.L}/${st.limitL}</span>・<span class="epic-t">エピック ${c.E}/${st.limitE}</span>${st.detailed?`・<span class="normal-t">ノーマル ${c.N}</span>`:''}`;
-  document.getElementById('qCosPicker').innerHTML = cosPickerHtml();
   const fullL = c.L>=st.limitL, fullE = c.E>=st.limitE;
+  const capMsg = fullL&&fullE ? '<div class="banner ok">今日はレジェンド・エピックとも上限到達。依頼を進めても当たりは出ません（保証回数は明日に引き継がれます）。</div>'
+    : fullL ? '<div class="banner warn">今日のレジェンドは上限到達。この先はエピックのみ出ます。</div>'
+    : fullE ? '<div class="banner warn">今日のエピックは上限到達。この先はレジェンドのみ出ます。</div>' : '';
+  document.getElementById('qCosPicker').innerHTML = capMsg + cosPickerHtml();
   const rewardBtns = uid=>`<div class="qrw">
       <button class="btn rw L" data-qrw="L" data-uid="${uid}" ${fullL?'disabled':''}>レジェンド</button>
       <button class="btn rw E" data-qrw="E" data-uid="${uid}" ${fullE?'disabled':''}>エピック</button>
