@@ -120,15 +120,29 @@ ul.notes li{margin:2px 0}
 .qb.hunt{border-color:#3f7f5f}.qb.cap{border-color:#3f6a9f}
 .qb.dim{opacity:.35}
 .qb:active{transform:scale(.96)}
-.ngrid{width:100%;max-width:520px}
+.ngrid{width:100%;max-width:420px}
+.fgrid,.wgrid{table-layout:fixed}
+.fgrid{width:100%;min-width:300px;max-width:460px}
+.fgrid tr:first-child th:first-child,.wgrid tr:first-child th:first-child{width:52px}
+.fgrid th{white-space:nowrap;font-size:11px}
+.wgrid{width:100%;max-width:420px}
+.qgrid.lined .qb{margin:2px 0}
 .ngrid th.rowh{font-size:12px}
 .ngrid .qb{margin:0}
-@media (max-width:420px){.qgrid{border-spacing:2px}.qgrid th.rowh{font-size:11px;padding-right:2px}.qb{padding:7px 2px}nav.tabs{padding:8px 8px 0}nav.tabs button{padding:6px 8px}main{padding:0 8px 32px}section.tab{padding:10px}.qitem{padding-left:0}}
+@media (max-width:420px){.qgrid.lined th,.qgrid.lined td{padding:2px}.qgrid th.rowh{font-size:11px}.qb{padding:7px 2px;min-width:0}nav.tabs{padding:8px 8px 0}nav.tabs button{padding:6px 8px}main{padding:0 8px 32px}section.tab{padding:10px}.qitem{padding-left:0}}
 .namechips{display:flex;flex-wrap:wrap;gap:6px}
 .namechips button{font-size:12px}
 .rewardbar{position:sticky;bottom:8px;z-index:5;background:#1b2a22;border:1px solid var(--ok);border-radius:8px;padding:10px;margin-top:10px}
 .scrollx{overflow-x:auto}
-.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 14px;border-radius:6px;display:none;z-index:9}
+.qaddwrap{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:760px){.qaddwrap{grid-template-columns:minmax(0,460px) minmax(0,420px)}}
+.qsub{font-weight:700;font-size:13px;margin:4px 0 4px}
+.qgrid.lined{border-collapse:collapse}
+.qgrid.lined th,.qgrid.lined td{border:1px solid var(--line);padding:3px}
+.qgrid.lined tr:nth-child(even) td,.qgrid.lined tr:nth-child(even) th.rowh{background:rgba(255,255,255,.025)}
+.qgrid.lined th{background:var(--panel2)}
+.lastadded{position:fixed;left:8px;right:8px;bottom:8px;z-index:8;max-width:640px;margin:0 auto;background:#16263a;border:1px solid var(--accent);border-radius:8px;padding:10px;box-shadow:0 4px 16px #0008}
+.toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 14px;border-radius:6px;display:none;z-index:9}
 </style>
 </head>
 <body>
@@ -139,7 +153,7 @@ ul.notes li{margin:2px 0}
 </header>
 <nav class="tabs" id="tabs">
   <button data-tab="today" class="active">記録</button>
-  <button data-tab="quests">依頼まとめ</button>
+  <button data-tab="quests">依頼管理</button>
   <button data-tab="costume">衣装</button>
   <button data-tab="stats">集計</button>
   <button data-tab="season">シーズン</button>
@@ -211,25 +225,33 @@ ul.notes li{margin:2px 0}
 <!-- 依頼まとめ -->
 <section class="tab" id="tab-quests">
   <div class="card">
+    <h2>依頼を追加 <span class="small muted">ゲームの依頼文と同じ条件のマスをタップ</span></h2>
+    <div id="qNameBox"></div>
+    <div class="qaddwrap">
+      <div>
+        <div class="qsub">フィールド（地域指定）</div>
+        <div class="scrollx" id="qAddRegion"></div>
+        <div class="qsub" style="margin-top:10px">フィールド全域（武器指定）</div>
+        <div id="qAddWeapon"></div>
+        <div class="small muted" style="margin-top:4px">薄いマス＝その地域でその種族の出現が未確認（登録はできます）。</div>
+      </div>
+      <div>
+        <div class="qsub">巣穴 <label class="small" style="font-weight:400;margin-left:8px">難易度 <select id="qDiff"></select></label></div>
+        <div id="qAddNest"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
     <div class="qhead"><h2 style="margin:0">手持ちの依頼</h2><span class="big" id="qCount"></span><span class="small muted" id="qSummary"></span>
       <span style="flex:1"></span><span class="small" id="qToday"></span></div>
     <div id="qGroups" style="margin-top:10px"></div>
     <div id="qRewardBar"></div>
   </div>
-  <div class="card">
-    <h2>依頼を追加 <span class="small muted">ゲームの依頼文を見ながら、同じ条件のマスをタップ</span></h2>
-    <div id="qNameBox"></div>
-    <div class="row" style="margin:8px 0">
-      <div class="seg" id="qMode"><button data-m="nest">巣穴</button><button data-m="field">フィールド</button></div>
-      <label class="small" id="qDiffWrap">巣穴の難易度 <select id="qDiff"></select></label>
-    </div>
-    <div id="qAdd"></div>
-    <div id="qLastAdded"></div>
-  </div>
+  <div id="qLastAdded"></div>
   <div class="card small muted">
     <b>まとめ方のルール（推測を含む）</b>
     <ul class="notes">
-      <li>フィールドの「近接／遠距離（全域）」は「フィールドで○○武器を使って△△を狩る」の依頼用です。</li>
+      <li>「フィールド全域（武器指定）」は「フィールドで○○武器を使って△△を狩る」の依頼用です。</li>
       <li>1回の狩猟で達成できる依頼を、なるべく少ない狩猟回数になるようまとめます（同じモンスター／同じ種族／「融光種」指定は融光種なら何でも、地域・武器・討伐/捕獲が両立するもの）。</li>
       <li>捕獲は「狩る」依頼にも数える前提。融光種は捕獲できない前提です。</li>
       <li>巣穴の依頼は、同じモンスター・同じ難易度どうしでのみまとめます。</li>
@@ -728,7 +750,6 @@ function render(){
 /* 地域・モンスターの出現目安（確認済みの組み合わせ）。シーズン更新時はここを書き換える。
    n = 通常種が出る地域、r = 融光種が出る地域（地域番号は Q_REGIONS の並び） */
 const Q_REGIONS = ['巨木の原野','熱砂の平原','朽ち果ての淵','瑰麗岩礁'];
-const Q_REGIONS_SHORT = ['巨木の<br>原野','熱砂の<br>平原','朽ち果て<br>の淵','瑰麗<br>岩礁'];
 const Q_SPECIES = ['牙竜種','鳥竜種','獣竜種','飛竜種','魚竜種'];
 const Q_MONSTERS = [
   {id:'jagras',   name:'ドスジャグラス',   sp:0, n:[0,3],   r:[0,2,3]},
@@ -752,7 +773,6 @@ const Q_MONSTERS = [
 ];
 const Q_ROMAN = ['','I','II','III','IV','V','VI'];
 const Q_MAX = 10;
-let qMode = 'field';
 let qLastUid = null;
 let qPendingRewards = 0;
 
@@ -887,9 +907,9 @@ function renderQuests(){
   const dupCount = {}; qs.forEach(q=>{ const k=qKey(q); dupCount[k]=(dupCount[k]||0)+1; });
   document.getElementById('qSummary').textContent = qs.length ? `→ ${plan.length}回の狩猟で全部達成` : '';
   const c = dayCounts(gameDay(new Date())), st = state.settings;
-  document.getElementById('qToday').innerHTML = `今日 <span class="legend-t">L ${c.L}/${st.limitL}</span>・<span class="epic-t">E ${c.E}/${st.limitE}</span>`;
+  document.getElementById('qToday').innerHTML = `今日 <span class="legend-t">L ${c.L}/${st.limitL}</span>・<span class="epic-t">E ${c.E}/${st.limitE}</span>${st.detailed?`・<span class="normal-t">N ${c.N}</span>`:''}`;
   document.getElementById('qGroups').innerHTML = !qs.length
-    ? '<div class="muted small">まだ依頼がありません。下の「依頼を追加」から、持っている依頼をタップしてください。</div>'
+    ? '<div class="muted small">まだ依頼がありません。上の「依頼を追加」から、持っている依頼をタップしてください。</div>'
     : plan.map((g,i)=>{
       const d = qDescribe(g);
       const multi = g.items.length>1;
@@ -923,32 +943,31 @@ function renderQuests(){
       <input type="text" id="qNameFilter" placeholder="名前で絞り込み" value="${esc(filt)}" style="flex:1;min-width:120px">
       <button class="btn small" id="qNameEdit">${qNameEditing?'整理を終える':'整理'}</button></div>
     <div class="namechips">${names.map(n=>`<button class="btn" data-qname="${esc(n)}" style="${filt&&!n.includes(filt)?'display:none':''}" title="${esc(qLabel(state.questNames[n]))}">${qNameEditing?'× ':''}${esc(n)}</button>`).join('')}</div>` : '';
-  // 追加UI
-  document.querySelectorAll('#qMode button').forEach(b=>b.classList.toggle('on', b.dataset.m===qMode));
-  document.getElementById('qDiffWrap').style.display = qMode==='nest' ? '' : 'none';
+  // 追加UI（フィールドと巣穴を同時表示）
   const sel = document.getElementById('qDiff');
   if(!sel.options.length) sel.innerHTML = Q_ROMAN.slice(1).map((r,i)=>`<option value="${i+1}">${r}</option>`).join('');
   sel.value = String(state.nestDiff||1);
   const btn = (cond, txt, dim)=>`<button class="qb ${cond.action==='cap'?'cap':'hunt'} ${dim?'dim':''}" data-qadd='${esc(JSON.stringify(cond))}'>${txt}</button>`;
-  if(qMode==='nest'){
-    const diff = state.nestDiff||1;
-    document.getElementById('qAdd').innerHTML = `<table class="qgrid ngrid"><tr><th></th><th>通常種</th><th>通常種</th><th class="legend-t">融光種</th></tr>${Q_MONSTERS.map(m=>`<tr>
+  const diff = state.nestDiff||1;
+  document.getElementById('qAddNest').innerHTML = `<table class="qgrid lined ngrid"><tr><th></th><th colspan="2">通常種</th><th class="legend-t">融光種</th></tr>${Q_MONSTERS.map(m=>`<tr>
       <th class="rowh">${esc(m.name)}</th>
       <td>${btn({kind:'nest',mon:m.id,rad:false,diff,action:'hunt'},'狩る')}</td>
       <td>${btn({kind:'nest',mon:m.id,rad:false,diff,action:'cap'},'捕獲')}</td>
       <td>${btn({kind:'nest',mon:m.id,rad:true,diff,action:'hunt'},'狩る')}</td></tr>`).join('')}</table>`;
-  } else {
-    const has = (sp, region)=>Q_MONSTERS.some(m=>(sp==='rad'||m.sp===sp) && (sp==='rad'?m.r:m.n.concat(m.r)).includes(region));
-    const rows = Q_SPECIES.map((s,i)=>({t:i, label:s})).concat([{t:'rad', label:'融光種'}]);
-    document.getElementById('qAdd').innerHTML = `<div class="scrollx"><table class="qgrid"><tr><th></th><th>近接<br><span class="muted">全域</span></th><th>遠距離<br><span class="muted">全域</span></th>${Q_REGIONS_SHORT.map(r=>`<th>${r}</th>`).join('')}</tr>
-      ${rows.map(r=>`<tr><th class="rowh ${r.t==='rad'?'legend-t':''}">${r.label}</th>
-        <td>${btn({kind:'field',target:r.t,region:null,weapon:'melee',action:'hunt'},'狩る')}</td>
-        <td>${btn({kind:'field',target:r.t,region:null,weapon:'ranged',action:'hunt'},'狩る')}</td>
+  const has = (sp, region)=>Q_MONSTERS.some(m=>(sp==='rad'||m.sp===sp) && (sp==='rad'?m.r:m.n.concat(m.r)).includes(region));
+  const rows = Q_SPECIES.map((s,i)=>({t:i, label:s})).concat([{t:'rad', label:'融光種'}]);
+  const rowh = r=>`<th class="rowh ${r.t==='rad'?'legend-t':''}">${r.label}</th>`;
+  document.getElementById('qAddRegion').innerHTML = `<table class="qgrid lined fgrid"><tr><th></th>${Q_REGIONS.map(r=>`<th>${r}</th>`).join('')}</tr>
+      ${rows.map(r=>`<tr>${rowh(r)}
         ${Q_REGIONS.map((_,ri)=>{ const dim=!has(r.t,ri); return `<td>${btn({kind:'field',target:r.t,region:ri,weapon:null,action:'hunt'},'狩る',dim)}${r.t==='rad'?'':btn({kind:'field',target:r.t,region:ri,weapon:null,action:'cap'},'捕獲',dim)}</td>`; }).join('')}</tr>`).join('')}
-      </table></div><div class="small muted" style="margin-top:4px">薄いマス＝その地域でその種族の出現が未確認（登録はできます）。</div>`;
-  }
+      </table>`;
+  document.getElementById('qAddWeapon').innerHTML = `<table class="qgrid lined wgrid"><tr><th></th><th>近接武器</th><th>遠距離武器</th></tr>
+      ${rows.map(r=>`<tr>${rowh(r)}
+        <td>${btn({kind:'field',target:r.t,region:null,weapon:'melee',action:'hunt'},'狩る')}</td>
+        <td>${btn({kind:'field',target:r.t,region:null,weapon:'ranged',action:'hunt'},'狩る')}</td></tr>`).join('')}
+      </table>`;
   const last = qLastUid && state.quests.find(q=>q.uid===qLastUid);
-  document.getElementById('qLastAdded').innerHTML = last ? `<div class="banner info" style="font-weight:400">
+  document.getElementById('qLastAdded').innerHTML = last ? `<div class="lastadded">
       <div class="small">追加しました：<b>${esc(qLabel(last))}</b></div>
       <div class="row" style="margin-top:6px"><input type="text" id="qNameInput" placeholder="依頼名（任意）例: 深林に潜む恐怖" style="flex:1;min-width:160px">
       <button class="btn" id="qNameSave">名前を覚える</button><button class="btn" id="qNameSkip">今回はいい</button></div>
@@ -975,7 +994,6 @@ function bindQuests(){
       else qAdd(state.questNames[n], n);
       return;
     }
-    if(t.dataset.m){ qMode = t.dataset.m; renderQuests(); return; }
     if(t.id==='qNameEdit'){ qNameEditing=!qNameEditing; renderQuests(); return; }
     if(t.id==='qNameSkip'){ qLastUid=null; renderQuests(); return; }
     if(t.id==='qNameSave'){
