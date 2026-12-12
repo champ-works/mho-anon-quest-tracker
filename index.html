@@ -343,15 +343,16 @@ ul.notes li{margin:2px 0}
     <p class="small muted" id="storageInfo"></p>
   </div>
   <div class="card">
-    <h2>別の端末へ引き継ぐ（QRコード）</h2>
-    <p class="small muted">送る側でQRを表示し、受け取る側で読み取ると記録をまるごと移せます。通信は一切せず、画面のQRだけで受け渡します。データが多いとQRが複数枚になり、自動で切り替わります。</p>
+    <h2>別の端末へ引き継ぐ</h2>
+    <p class="small muted">記録を「引き継ぎリンク」にして渡します。受け取る端末でリンクを開くと、確認のあと取り込まれます。データはリンクの中（#以降）に入っていて、サーバーには送られません。</p>
     <div class="row">
-      <button class="btn" id="btnQrShow">この端末のデータをQRで表示</button>
-      <button class="btn" id="btnQrScan">QRを読み取って取り込む</button>
+      <button class="btn" id="btnQrShow">引き継ぎリンク／QRを作る</button>
+      <button class="btn" id="btnQrScan">ツール内で読み取る</button>
     </div>
     <div id="qrShowBox" class="qrbox" style="display:none">
+      <p class="small" id="qrHow"></p>
       <canvas id="qrCanvas"></canvas>
-      <div class="row" style="justify-content:center">
+      <div class="row" style="justify-content:center" id="qrNav">
         <button class="btn" id="qrPrev">◀</button>
         <span id="qrPage" class="small"></span>
         <button class="btn" id="qrNext">▶</button>
@@ -359,10 +360,11 @@ ul.notes li{margin:2px 0}
       </div>
       <p class="small muted" id="qrInfo"></p>
       <div class="row">
-        <button class="btn" id="qrCopy">コードをテキストでコピー</button>
+        <button class="btn" id="qrShare">共有（LINE・メール・AirDrop など）</button>
+        <button class="btn" id="qrCopy">リンクをコピー</button>
         <button class="btn" id="qrClose">閉じる</button>
       </div>
-      <p class="small muted">QRが読み取れないときは、テキストでコピーしてメモ・メッセージアプリ等で受け取る側へ送り、「コードを貼り付け」から取り込めます。</p>
+      <p class="small muted">⚠ 記録はブラウザごとに保存されます。リンクがふだん使っていないブラウザ（LINEの中のブラウザなど）で開いた場合は、そこで取り込まずにリンクをコピーして、ふだんのブラウザのアドレス欄に貼り付けて開いてください。</p>
     </div>
     <div id="qrScanBox" class="qrbox" style="display:none">
       <video id="qrVideo" playsinline muted style="display:none"></video>
@@ -374,10 +376,10 @@ ul.notes li{margin:2px 0}
         <button class="btn" id="qrScanClose">閉じる</button>
       </div>
       <details style="margin-top:8px"><summary class="small">コードを貼り付け</summary>
-        <textarea id="qrPaste" rows="4" style="width:100%;box-sizing:border-box;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;font:12px monospace" placeholder="MHOT1:… で始まるコード（複数行可）"></textarea>
+        <textarea id="qrPaste" rows="4" style="width:100%;box-sizing:border-box;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;font:12px monospace" placeholder="引き継ぎリンク、または MHOT1:… で始まるコード（複数行可）"></textarea>
         <button class="btn" id="qrPasteGo" style="margin-top:4px">取り込む</button>
       </details>
-      <p class="small muted">カメラはブラウザの許可が必要です（https で開いたページのみ）。使えない場合は、送る側のQRをスクリーンショット／撮影して「画像から読み取る」を使ってください。</p>
+      <p class="small muted">QRが1枚ならスマホ標準のカメラアプリで読むだけで取り込めます。ここは、QRが複数枚に分かれたときや、ふだんのブラウザで読み取りたいとき用です。カメラはブラウザの許可が必要です（https で開いたページのみ）。使えない場合は、QRをスクリーンショット／撮影して「画像から読み取る」を使ってください。</p>
     </div>
   </div>
   <div class="card small muted">
@@ -1218,7 +1220,11 @@ window.addEventListener('storage', e=>{ if(e.key===LS_KEY){ state=load(); render
 
 /* ===== QRコードで端末間引き継ぎ ===== */
 // 形式: MHOT<ver>:<id>:<i>:<n>:<data>  ver=1 は deflate-raw 圧縮、0 は無圧縮。data は base64url。
-const QR_CHUNK = 600; // 1枚あたりの文字数（QRバージョン17前後。スマホのカメラで読みやすい大きさ）
+const QR_CHUNK = 600;
+const QR_LINK_MAX = 1500; // これ以下ならリンク1枚のQR（スマホ標準カメラで読める大きさの目安）
+const PUBLIC_URL = 'https://champ-works.github.io/mho-anon-quest-tracker/';
+function appUrl(){ return /^https?:$/.test(location.protocol) ? location.origin+location.pathname : PUBLIC_URL; }
+const makeLink = (ver,data)=>`${appUrl()}#import=${ver}.${data}`; // 1枚あたりの文字数（QRバージョン17前後。スマホのカメラで読みやすい大きさ）
 const DAY0 = Date.UTC(2020,0,1);
 const dayNum = d=>Math.round((Date.parse(d+'T00:00:00Z')-DAY0)/86400000);
 const numDay = n=>new Date(DAY0+n*86400000).toISOString().slice(0,10);
@@ -1258,7 +1264,7 @@ async function encodeTransfer(){
   const id = Math.random().toString(36).slice(2,6);
   const chunks = [];
   for(let i=0;i<n;i++) chunks.push(`MHOT${ver}:${id}:${i+1}:${n}:${data.slice(i*QR_CHUNK,(i+1)*QR_CHUNK)}`);
-  return {chunks, rawLen: raw.length, events: state.events.length};
+  return {chunks, ver, data, rawLen: raw.length, events: state.events.length};
 }
 async function decodeTransfer(ver, data){
   let bytes = unb64u(data);
@@ -1280,7 +1286,7 @@ function drawQr(){
   const {chunks, idx} = qrShow;
   const qr = qrcodegen.QrCode.encodeText(chunks[idx], qrcodegen.QrCode.Ecc.LOW);
   const border = 4, cv = document.getElementById('qrCanvas');
-  const scale = Math.max(2, Math.floor(Math.min(340, window.innerWidth-80) / (qr.size+border*2)));
+  const scale = Math.max(2, Math.floor(Math.min(480, window.innerWidth-60) / (qr.size+border*2)));
   cv.width = cv.height = (qr.size+border*2)*scale;
   const g = cv.getContext('2d');
   g.fillStyle='#fff'; g.fillRect(0,0,cv.width,cv.height); g.fillStyle='#000';
@@ -1294,25 +1300,45 @@ document.getElementById('btnQrShow').onclick = async ()=>{
   try{
     const r = await encodeTransfer();
     qrStopShow();
-    qrShow = {chunks:r.chunks, idx:0, paused:false, timer:null};
-    const multi = r.chunks.length>1;
-    ['qrPrev','qrNext','qrAuto'].forEach(id=>document.getElementById(id).style.display = multi?'':'none');
+    const link = makeLink(r.ver, r.data);
+    const single = link.length <= QR_LINK_MAX;
+    qrShow = {chunks: single ? [link] : r.chunks, link, idx:0, paused:false, timer:null};
+    const multi = qrShow.chunks.length>1;
+    document.getElementById('qrNav').style.display = multi?'':'none';
     document.getElementById('qrAuto').textContent='一時停止';
     if(multi) qrShow.timer = setInterval(()=>{ if(!qrShow.paused) qrStep(1); }, 1500);
-    document.getElementById('qrInfo').textContent = `記録 ${r.events}件／QR ${r.chunks.length}枚` + (multi ? '。受け取る側でカメラを向けたままにすると、切り替わるQRを順に読み取ります（順不同でOK）。' : '');
+    document.getElementById('qrHow').textContent = single
+      ? '受け取る端末のカメラアプリでこのQRを読み、表示されたリンクを開いてください。'
+      : `データが多いためQRが${qrShow.chunks.length}枚に分かれます。受け取る端末でこのツールを開き「ツール内で読み取る」→「カメラで読み取る」を押して、切り替わるQRにカメラを向けたままにしてください（順不同でOK）。共有／リンクのコピーなら1回で送れます。`;
+    document.getElementById('qrInfo').textContent = `記録 ${r.events}件／リンク ${link.length.toLocaleString()}文字`;
+    document.getElementById('qrShare').style.display = navigator.share ? '' : 'none';
     document.getElementById('qrShowBox').style.display='';
     drawQr();
-  }catch(e){ console.error(e); toast('QRの作成に失敗しました: '+e.message); }
+  }catch(e){ console.error(e); toast('引き継ぎデータの作成に失敗しました: '+e.message); }
 };
 document.getElementById('qrPrev').onclick = ()=>{ qrShow.paused=true; document.getElementById('qrAuto').textContent='自動切替'; qrStep(-1); };
 document.getElementById('qrNext').onclick = ()=>{ qrShow.paused=true; document.getElementById('qrAuto').textContent='自動切替'; qrStep(1); };
 document.getElementById('qrAuto').onclick = e=>{ qrShow.paused=!qrShow.paused; e.target.textContent = qrShow.paused?'自動切替':'一時停止'; };
 document.getElementById('qrClose').onclick = qrStopShow;
-document.getElementById('qrCopy').onclick = async ()=>{
-  const txt = qrShow.chunks.join('\n');
-  try{ await navigator.clipboard.writeText(txt); toast('コピーしました'); }
-  catch(e){ const t=document.getElementById('qrPaste'); t.value=txt; t.select(); toast('コピーできませんでした。手動でコピーしてください'); document.getElementById('qrScanBox').style.display=''; t.closest('details').open=true; }
+document.getElementById('qrShare').onclick = async ()=>{
+  try{ await navigator.share({title:'MHO匿名依頼トラッカー 引き継ぎ', text:'MHO匿名依頼トラッカーの記録の引き継ぎリンクです。ふだん使うブラウザで開いてください。', url:qrShow.link}); }
+  catch(e){ if(e.name!=='AbortError') toast('共有できませんでした。リンクをコピーしてください'); }
 };
+document.getElementById('qrCopy').onclick = async ()=>{
+  try{ await navigator.clipboard.writeText(qrShow.link); toast('リンクをコピーしました'); }
+  catch(e){ const t=document.getElementById('qrPaste'); t.value=qrShow.link; document.getElementById('qrScanBox').style.display=''; t.closest('details').open=true; t.select(); toast('自動でコピーできませんでした。下の欄から手動でコピーしてください'); }
+};
+
+// --- リンクから開かれたとき（#import=...） ---
+const LINK_RE = /#import=([01])\.([A-Za-z0-9_-]+)/;
+async function importFromLink(text, clearHash){
+  const m = LINK_RE.exec(text); if(!m) return false;
+  if(clearHash) history.replaceState(null, '', location.pathname + location.search);
+  try{ const next = await decodeTransfer(m[1], m[2]); importState(next, '引き継ぎリンク'); }
+  catch(e){ console.error(e); toast('引き継ぎリンクを読み込めませんでした: '+e.message); }
+  return true;
+}
+window.addEventListener('hashchange', ()=>importFromLink(location.hash, true));
 
 // --- 読み取り側 ---
 let qrRecv = null;   // {id, ver, n, parts:[]}
@@ -1322,10 +1348,11 @@ function renderRecv(msg){
   const dots = document.getElementById('qrDots');
   dots.innerHTML = qrRecv ? Array.from({length:qrRecv.n},(_,i)=>`<span class="${qrRecv.parts[i]!=null?'on':''}"></span>`).join('') : '';
   const got = qrRecv ? qrRecv.parts.filter(x=>x!=null).length : 0;
-  document.getElementById('qrScanStatus').textContent = msg || (qrRecv ? `読み取り済み ${got} / ${qrRecv.n} 枚` : '送る側の端末で「この端末のデータをQRで表示」を押してください。');
+  document.getElementById('qrScanStatus').textContent = msg || (qrRecv ? `読み取り済み ${got} / ${qrRecv.n} 枚` : '送る側の端末で「引き継ぎリンク／QRを作る」を押してください。');
 }
 // 1行（QR1枚分）を受け取る。全部そろったら取り込み。戻り値: 新しく受け取ったら true
 async function qrAccept(text){
+  if(LINK_RE.test(String(text))){ qrStopCam(); if(await importFromLink(String(text), false)) qrStopScan(); return true; }
   const m = /^MHOT([01]):([a-z0-9]+):(\d+):(\d+):([A-Za-z0-9_-]*)$/.exec(String(text).trim());
   if(!m) return false;
   const [, ver, id, iStr, nStr, data] = m; const i=+iStr-1, n=+nStr;
@@ -1387,7 +1414,7 @@ document.getElementById('qrCam').onclick = async ()=>{
     if(!qrStream) return;
     if(v.readyState>=2 && v.videoWidth){
       const txt = await decodeSource(v, v.videoWidth, v.videoHeight, 720);
-      if(txt){ const ok = await qrAccept(txt); if(!ok && !/^MHOT/.test(txt)) renderRecv('このツールのQRではありません'); }
+      if(txt){ const ok = await qrAccept(txt); if(!ok && !/^MHOT/.test(txt) && !LINK_RE.test(txt)) renderRecv('このツールのQRではありません'); }
     }
     if(qrStream) qrLoopT = setTimeout(loop, 120);
   };
@@ -1410,12 +1437,13 @@ document.getElementById('qrFile').onchange = async e=>{
 };
 document.getElementById('qrPasteGo').onclick = async ()=>{
   const lines = document.getElementById('qrPaste').value.split(/\s+/).filter(Boolean);
-  if(!lines.some(l=>/^MHOT/.test(l))){ renderRecv('コードが見つかりません（MHOT1: で始まる行を貼り付けてください）'); return; }
+  if(!lines.some(l=>/^MHOT/.test(l) || LINK_RE.test(l))){ renderRecv('リンクまたはコードが見つかりません'); return; }
   for(const l of lines){ await qrAccept(l); if(!qrRecv) break; }
   if(qrRecv && qrRecv.parts.some(x=>x==null)) renderRecv(`まだ足りません: ${qrRecv.parts.filter(x=>x!=null).length} / ${qrRecv.n} 枚`);
 };
 
 render();
+if(LINK_RE.test(location.hash)) setTimeout(()=>importFromLink(location.hash, true), 300);
 </script>
 </body>
 </html>
