@@ -12,8 +12,16 @@
 
 外部通信はしません。記録はお使いのブラウザ内（localStorage）にだけ保存されます。
 ブラウザやURLが変わると記録は引き継がれないので、必要に応じてエクスポート／インポートを使ってください。
+別の端末へは「設定」タブのQRコード引き継ぎ（送る側でQR表示→受け取る側でカメラまたは画像で読み取り）でも移せます。
 
 ## 注意
 
 本ツールは非公式のファンメイドツールです。株式会社カプコン および関連各社とは一切関係ありません。
 掲載しているゲーム仕様は公開情報をもとにしており、正確性は保証しません。
+
+## 同梱ライブラリ
+
+外部通信をしないため、以下を index.html にインラインで同梱しています。
+
+- [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library)（Project Nayuki, MIT License）: QRコード生成
+- [jsQR](https://github.com/cozmo/jsQR) 1.4.0（Apache License 2.0）: QRコード読み取り
